@@ -922,7 +922,7 @@ identified and resolved:
 1. **`version_metadata` binding config syntax**: The wrangler config schema
    confirms `version_metadata` accepts only `{ "binding": "<name>" }` — no
    `"type"` property. Resolved: use `"version_metadata": { "binding":
-"CF_VERSION_METADATA" }` without `"type"`.
+   "CF_VERSION_METADATA" }` without `"type"`.
 
 2. **`CF_VERSION_METADATA.id` vs release ID**: The `id` field is the
    Cloudflare-generated version UUID, NOT our release ID. The `tag` field is

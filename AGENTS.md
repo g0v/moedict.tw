@@ -217,10 +217,10 @@ release manifest／digest 與剛剛實際發布到 R2 的那份不一致。完�
   發布 R2（不做 version rollout），用於單獨驗證 R2 發布或分階段操作。
 - Staging 是獨立 Worker（`cf-moedict-webkit-neo-staging`），只有 _.workers.dev
   網址、綁 `moedict-_-preview`R2 桶——**Worker 與 R2 bindings 隔離，但`vars.ASSET_BASE_URL`/`DICTIONARY_BASE_URL` 仍指向正式站公開網址**
-（`r2-assets.moedict.tw` 等；`/api/config`與`/assets/\*`fallback 會用到），
-所以 staging 無法驗證 preview-assets 桶的公開資產。設定在`wrangler.jsonc`的`env.staging`區塊。
+  （`r2-assets.moedict.tw` 等；`/api/config`與`/assets/\*`fallback 會用到），
+  所以 staging 無法驗證 preview-assets 桶的公開資產。設定在`wrangler.jsonc`的`env.staging`區塊。
   但目前`moedict-assets`的 CORS 已將
- `https://cf-moedict-webkit-neo-staging.audreyt.workers.dev` 納入白名單（見
+  `https://cf-moedict-webkit-neo-staging.audreyt.workers.dev` 納入白名單（見
   `commands/r2-assets-cors.json`），以允許 staging 直接跨來源取用 `r2-assets.moedict.tw`
   的舊版資產（styles.css 等）。關鍵 title 字型別名走 staging Worker 同源路徑（`/assets/*`
   代理），與 R2 CORS 無關。
@@ -274,7 +274,7 @@ release manifest／digest 與剛剛實際發布到 R2 的那份不一致。完�
   by-heteronym-ID 參照索引（依 heteronym id 查詢的異語言對照，非
   `異用字`／B 欄位那組資料）；`a/h/c` 三個在正式站確實不存在
   （`wrangler r2 object get moedict-dictionary/{lang}/xref-by-id.json
---remote` 回 `The specified key does not exist`），本機以 API 的 `{}`
+  --remote` 回 `The specified key does not exist`），本機以 API 的 `{}`
   fallback 內容原樣保存。四個語言各自獨立：每個檔案只補齊該語言資料夾在
   本機的鏡像完整性、讓本機回應與 API fallback 一致，`a/h/c` 的 `{}`
   並不會「保護」`t` 不被刪除——是 `t/xref-by-id.json` 自己存在於本機這件事
@@ -368,7 +368,7 @@ release manifest／digest 與剛剛實際發布到 R2 的那份不一致。完�
   部署都遵守「先 staging、驗證通過才 production」——這是兩條獨立、但都必須
   各自遵守 staging→production 順序的管線：(1) 語料桶（ASSETS binding）：
   `CLOUDFLARE_ENV=staging node commands/sync-moe-stroke-corpus.mjs
---upload=staging` 上傳到 preview 桶（`moedict-assets-preview`）並完成
+  --upload=staging` 上傳到 preview 桶（`moedict-assets-preview`）並完成
   全量驗證＋pointer 推進，之後才對 production 桶（`moedict-assets`）跑
   `node commands/sync-moe-stroke-corpus.mjs --upload=production`；
   (2) Worker 版本部署：`bun run deploy:staging` 通過（含輕量語料
@@ -461,7 +461,7 @@ release manifest／digest 與剛剛實際發布到 R2 的那份不一致。完�
 - **字典物件改走公開網域 + digest 版本化（同一輪）**：
   `fetchDictionaryObjectText`（`src/api/r2-json-cache.ts`）在 production 會用
   `${DICTIONARY_BASE_URL}/<key>?v=<corpus digest>` + `cf:{cacheEverything:true,
-cacheTtl:86400}` 讀字典物件，讓 zone CDN 跨 isolate 吸收，promotion 換 digest
+  cacheTtl:86400}` 讀字典物件，讓 zone CDN 跨 isolate 吸收，promotion 換 digest
   自動失效。涵蓋 entry pack 分片、xref/xref-by-id、`search-index/*`、`index.json`。
   - **開關是 `DICTIONARY_PUBLIC_READS="1"`，只在 production vars 設。**
     staging 刻意不設：它綁 `-preview` 桶，但 `DICTIONARY_BASE_URL` 指向
@@ -539,7 +539,7 @@ cacheTtl:86400}` 讀字典物件，讓 zone CDN 跨 isolate 吸收，promotion �
   逐一列舉屬性，否則 digest 全程比對到空字串、測試永遠「假通過」（靠正/負
   control 兩組互相驗證才抓到，測試檔內有完整記錄）。跑法：
   `LEGACY_CSS_BASELINE_REF=HEAD E2E_SKIP_BUILD=1 vp exec playwright test
---project=chromium tests/e2e/legacy-styles-regression.spec.ts`（先手動
+  --project=chromium tests/e2e/legacy-styles-regression.spec.ts`（先手動
   `vp run build`，或拿掉 `E2E_SKIP_BUILD=1` 讓它自動 build）。
 
 ## 字典資料格式（pack 檔）
@@ -584,7 +584,7 @@ moedict-data（MOE 原始 dump）→ moedict-process（pack 產生器）
   只有無義項、沒有既有 pack 條目的詞目仍只收入 `t/index.json`。
 - **無 pack 條目的無義項詞目（title 只在 `t/index.json`，ptck 完全沒有該
   key）維持預設行為：只收入 `t/index.json`**，不自動建立 pack 條目——`詞目
-總檔.csv` 屬性 `2` 的整合只會「追加」heteronym 到已存在的 pack 條目，
+  總檔.csv` 屬性 `2` 的整合只會「追加」heteronym 到已存在的 pack 條目，
   絕不會為缺少 pack 條目的詞目憑空生出一筆。這類詞目目前約有 500-680 個
   （g0v/moedict-webkit#271 稽核），大量回填需要逐筆核對官方來源，不在此
   規則範圍內。
@@ -722,7 +722,7 @@ moedict-data（MOE 原始 dump）→ moedict-process（pack 產生器）
   「除了 #152 已知變更以外全部」的反向排除清單（正式站是 #152 之前的版本，
   反向清單第一次跑就會把每個 #152 合法新功能都誤判成回歸）。三個檔案：
   `scripts/lib/prod-parity-measure.mjs`（共用量測模組——`refresh-prod-parity-
-baseline.mjs` 抓正式站基準值、`tests/e2e/prod-parity.spec.ts` 在 CI 量
+  baseline.mjs` 抓正式站基準值、`tests/e2e/prod-parity.spec.ts` 在 CI 量
   staging，兩者呼叫同一個 `measureEntry()`/`compareEntry()`，避免兩份獨立
   實作在 rounding、聚合順序、readiness 等地方悄悄分岔）、
   `tests/e2e/prod-parity-allowlist.json`（committed 基準值 + entry schema：
@@ -746,7 +746,7 @@ baseline.mjs` 抓正式站基準值、`tests/e2e/prod-parity.spec.ts` 在 CI 量
   （見下一條 R6 字型落差）——所以整份 JSON 頂層標 `"provisional": true`，
   spec 對其中的 mismatch 只記註記＋console.warn、不讓 CI fail；選擇器完全
   消失則不論 `provisional` 一律 hard-fail。要轉成硬性把關（`provisional:
-false`），必須先在字型環境與 CI e2e job 相同的機器（`ubuntu-latest`或對應
+  false`），必須先在字型環境與 CI e2e job 相同的機器（`ubuntu-latest`或對應
   容器）上重新跑一次 `refresh:prod-parity`。
   **字型敏感面向**：CJK 字型在不同環境（CI 無裝、macOS 有 Apple 專有字型、
   真實使用者第三種分佈）下可讓文字度量差 40%+（見
@@ -783,7 +783,7 @@ false`），必須先在字型環境與 CI e2e job 相同的機器（`ubuntu-lat
   `no-unused-vars`）與 React 對應項（`react/rules-of-hooks`、
   `react/exhaustive-deps`、`react/only-export-components`）。跨 plugin 同名規則
   一律用 `<plugin>/<rule>` 前綴消歧義。既有的 `// eslint-disable-next-line
-<rule>` 註解 Oxlint 會自動識別並比對；新寫的一律用
+  <rule>` 註解 Oxlint 會自動識別並比對；新寫的一律用
   `// oxlint-disable-next-line <rule>`（多行說明時，disable 指令必須是緊接在
   程式碼前的最後一行註解，見 `scripts/build-pinyin-lookup.mjs` 範例）。
 - **Type-aware lint（`oxlint-tsgolint`，需 TS 7+）預設啟用**：

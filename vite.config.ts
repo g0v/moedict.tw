@@ -457,6 +457,8 @@ export default defineConfig(({ command }) => {
       },
       projects: [
         {
+          // Keep test transforms isolated from the application build's defines and plugins.
+          extends: false,
           plugins: [react()],
           resolve: {
             alias: {
@@ -472,6 +474,7 @@ export default defineConfig(({ command }) => {
           },
         },
         {
+          extends: false,
           resolve: {
             alias: {
               "@cf-wasm/resvg": testResvgAlias,
