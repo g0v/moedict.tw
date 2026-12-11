@@ -144,7 +144,7 @@ node commands/migrate-legacy-cdn-to-r2.mjs --extensions=mp3
    前置閘門」用的是**不同的**輕量檢查（`verifyCorpusReadiness`，只讀
    pointer+manifest，見下）。
 5. **上傳必須 operator 序列化（誠實記錄，非 R2 CAS）**：`wrangler r2
-object put` 沒有條件式寫入（`--if-match`／ETag-conditional）旗標，R2
+   object put` 沒有條件式寫入（`--if-match`／ETag-conditional）旗標，R2
    物件 PUT API 本身也沒有等效能力——**絕不能**對同一環境／桶同時跑兩個
    `--upload=<env>`。`runAtomicCorpusUpload` 會在上傳物件開始前先讀一次
    pointer 當基準，`promoteCorpusPointer` 即將 PUT 新 pointer 前再讀一次
