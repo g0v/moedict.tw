@@ -14,7 +14,7 @@
  * - HEAD / If-None-Match 304 on R2-served objects
  */
 
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { fetchFromServer } from "./_harness";
 import { startTestServer, type TestServer } from "../helpers/miniflare-server";
 
@@ -112,6 +112,13 @@ async function getTaggedServer(): Promise<TestServer> {
   taggedServer = server;
   return server;
 }
+
+beforeAll(async () => {
+  // Seed the 6,063-object corpus under the fixture hook budget, before any
+  // request test starts. Lazy startup inside a test can exhaust its timeout
+  // and let the next test start a second server while the first is seeding.
+  await getTaggedServer();
+});
 
 // Clean up after all tests in this describe block.
 afterAll(async () => {
