@@ -14,8 +14,7 @@ test.describe("home route", () => {
   test("Chinese text renders without mojibake", async ({ page }) => {
     await page.goto("/");
     await waitForAppReady(page);
-    const bodyText = await page.locator("body").innerText();
-    // Chinese range sanity check: at least one CJK char rendered somewhere
-    expect(/[\u4e00-\u9fff]/.test(bodyText)).toBe(true);
+    // The shell can be visible before React inserts any text.
+    await expect(page.locator("body")).toContainText(/[\u4e00-\u9fff]/, { useInnerText: true });
   });
 });
