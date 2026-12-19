@@ -16,6 +16,8 @@
   },
   "observability": {
     "enabled": true,
+    // Sample 1 in 200 requests: crawler bursts alone can generate >180 GB of logs a day.
+    "head_sampling_rate": 0.005,
   },
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "r2_buckets": [

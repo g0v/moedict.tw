@@ -87,8 +87,6 @@ export async function handleListAPI(request: Request, url: URL, env: ListEnv): P
   // R2 key 格式：{lang}/={category}.json，例如 a/=成語.json
   const key = `${lang}/=${category}.json`;
 
-  console.log(`[ListAPI] 查詢 R2 key: ${key}`);
-
   const obj = await env.DICTIONARY.get(key);
 
   if (!obj) {
