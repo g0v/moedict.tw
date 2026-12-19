@@ -198,7 +198,6 @@ function isViteInternalRequest(url: URL): boolean {
 
 export function shouldRenderHtmlShell(request: Request, url: URL): boolean {
   const { pathname } = url;
-  console.log("🔍 [Index] 判斷是否需要渲染 HTML 殼:", pathname);
   if (request.method !== "GET" && request.method !== "HEAD") return false;
   if (pathname.startsWith("/api/")) return false;
   if (pathname.endsWith(".json")) return false;
@@ -206,7 +205,6 @@ export function shouldRenderHtmlShell(request: Request, url: URL): boolean {
   if (isViteInternalRequest(url)) return false;
   if (/\.[a-zA-Z0-9]+$/.test(pathname) && pathname !== "/about.html" && pathname !== "/index.html")
     return false;
-  console.log("🔍 [Index] 需要渲染 HTML 殼:", pathname);
   return true;
 }
 
@@ -286,9 +284,7 @@ export async function respondWithConfigApi(
  * `ExportedHandler<Env>` contract for the real deployment.
  */
 async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
-  console.log("🔍 [Index] 開始處理請求:", request.url);
   const url = new URL(request.url);
-  console.log(url.pathname);
 
   // 處理 OPTIONS 預檢請求（CORS preflight）
   if (request.method === "OPTIONS") {
@@ -351,7 +347,6 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
 
   // 特殊路由：App Store 下載圖片（從 R2 ASSETS 讀取）
   if (url.pathname === "/images/Download_on_the_App_Store_Badge_HK_TW_135x40.png") {
-    console.log("🔍 [Index] 處理圖片請求:", url.pathname);
     const bucket = env.ASSETS;
     const key = url.pathname.replace("/assets/", "").replace("/images/", "");
     const obj = await (bucket as R2Bucket).get(key);
@@ -447,7 +442,6 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
   }
 
   if (url.pathname.startsWith("/api/") || url.pathname.endsWith(".json")) {
-    console.log("🔍 [Index] 處理 API 請求:", url.pathname);
     const corsHeaders = PUBLIC_CORS_HEADERS;
     if (url.pathname === "/api/cache/purge") {
       const purge = createZoneCachePurger(env);
@@ -460,7 +454,6 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
 
     // 提供配置資訊 API（vars → JSON；ASSET 前端有讀取，DICTIONARY 目前僅回傳未使用）
     if (url.pathname === "/api/config") {
-      console.log("🔍 [Index] 提供配置資訊");
       return respondWithConfigApi(request, env, ctx);
     }
 
@@ -603,13 +596,11 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
     // 分類詞彙列表 API（=成語、'=諺語、:=諺語、~=同實異名，選配 .json）——
     // 判斷與解析統一在 handleListAPI 的 isListPath/parseListPath（安全 decode）
     if (isListPath(url.pathname)) {
-      console.log("🔍 [Index] 處理列表 API 請求:", url.pathname);
       return handleListAPI(request, url, env);
     }
 
     // 字典 JSON API 路由
     if (url.pathname.endsWith(".json") && !url.pathname.startsWith("/assets/")) {
-      console.log("🔍 [Index] 處理字典 API 請求:", url.pathname);
       const response = await handleDictionaryAPI(request, url, env);
       if (response) {
         return response;
@@ -652,8 +643,6 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
   if (env.ASSET_BASE_URL && url.pathname.startsWith("/assets/")) {
     const assetPath = url.pathname.replace("/assets/", "");
     const assetUrl = `${env.ASSET_BASE_URL}/${assetPath}${url.search}`;
-
-    console.log("🔍 [Index] 代理靜態資源請求:", assetUrl);
 
     return fetch(assetUrl, {
       method: request.method,
