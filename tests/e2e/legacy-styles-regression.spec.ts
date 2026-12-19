@@ -81,6 +81,21 @@ async function blockCssSubresources(page: Page): Promise<void> {
 
 async function settle(page: Page, readiness?: ReadinessKind): Promise<void> {
   await waitForAppReady(page, readiness);
+  if (readiness === "about") {
+    // Compare the same layout on cold and warm navigations. Lazy guide
+    // images have no intrinsic size until loaded, even with both CSS links ready.
+    await page.evaluate(async () => {
+      const guides = document.querySelectorAll<HTMLImageElement>(".guide-figure img");
+      await Promise.all(
+        Array.from(guides, async (image) => {
+          const loading = image.loading;
+          image.loading = "eager";
+          await image.decode();
+          image.loading = loading;
+        }),
+      );
+    });
+  }
   await page.waitForFunction(() => {
     const link = document.querySelector<HTMLLinkElement>('link[data-asset-id="styles-css"]');
     return link?.dataset.loaded === "true" && Boolean(link.sheet);
