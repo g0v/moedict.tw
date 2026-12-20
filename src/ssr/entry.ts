@@ -23,13 +23,13 @@ function corpusHtml(value: unknown): string {
   return typeof value === "string" ? sanitizeDictionaryHtml(value, "crawlable") : "";
 }
 
-function renderItems(value: unknown, tag: "div" | "blockquote"): string {
+function renderItems(value: unknown, tag: "div" | "blockquote", prefix = ""): string {
   return (Array.isArray(value) ? value : [value])
     .map(corpusHtml)
     .filter(Boolean)
     .map(
       (content) =>
-        `<${tag}>${content
+        `<${tag}>${prefix}${content
           .replaceAll("\uFFF9", "")
           .replace(/[\uFFFA\uFFFB](?!$)/g, "<br>")
           .replace(/[\uFFFA\uFFFB]$/g, "")}</${tag}>`,
@@ -41,7 +41,7 @@ function renderDefinition(definition: Record<string, unknown>): string {
   const { type, def, example, quote, link, synonyms, antonyms } = definition;
   const partOfSpeech = corpusHtml(type);
   const label = partOfSpeech ? `<b>${partOfSpeech}</b> ` : "";
-  return `<li>${label}${corpusHtml(def)}${renderItems(example, "blockquote")}${renderItems(quote, "blockquote")}${renderItems(link, "div")}${renderItems(synonyms, "div")}${renderItems(antonyms, "div")}</li>`;
+  return `<li>${label}${corpusHtml(def)}${renderItems(example, "blockquote")}${renderItems(quote, "blockquote")}${renderItems(link, "div")}${renderItems(synonyms, "div", "似：")}${renderItems(antonyms, "div", "反：")}</li>`;
 }
 
 function renderHeteronym(heteronym: Record<string, unknown>): string {
@@ -51,7 +51,7 @@ function renderHeteronym(heteronym: Record<string, unknown>): string {
     .filter(Boolean)
     .join("　");
   const body = records(definitions).map(renderDefinition).join("");
-  return `<section>${pronunciation ? `<p>${pronunciation}</p>` : ""}${body ? `<ol>${body}</ol>` : ""}${renderItems(synonyms, "div")}${renderItems(antonyms, "div")}</section>`;
+  return `<section>${pronunciation ? `<p>${pronunciation}</p>` : ""}${body ? `<ol>${body}</ol>` : ""}${renderItems(synonyms, "div", "似：")}${renderItems(antonyms, "div", "反：")}</section>`;
 }
 
 export function renderEntry(
@@ -64,10 +64,14 @@ export function renderEntry(
   const readings = records(entry.heteronyms).map(renderHeteronym).join("");
   const related = (entry.xrefs ?? [])
     .flatMap((xref) =>
-      xref.words.map(
-        (word) =>
-          `<a href="${escapeHeadContent(buildDictionaryPathname(xref.lang, word))}">${escapeHeadContent(word)}</a>`,
-      ),
+      xref.words.flatMap((rawWord) => {
+        const word = rawWord.trim().replace(/[`~]/g, "");
+        return word
+          ? [
+              `<a href="${escapeHeadContent(buildDictionaryPathname(xref.lang, word))}">${escapeHeadContent(word)}</a>`,
+            ]
+          : [];
+      }),
     )
     .join("、");
   const links = related ? `<p>跨語言對照：${related}</p>` : "";

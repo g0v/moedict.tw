@@ -44,6 +44,44 @@ describe("renderEntry", () => {
     expect(doc.querySelectorAll("section ol")).toHaveLength(1);
     expect(doc.querySelector("section p")?.textContent).toBe("siâ");
   });
+
+  it("strips backtick-tilde xref markers and labels synonyms and antonyms", () => {
+    const html = renderEntry(
+      {
+        title: "無價之寶",
+        heteronyms: [
+          {
+            synonyms: '<a href="./#至寶">至寶</a>',
+            antonyms: '<a href="./#廢物">廢物</a>',
+            definitions: [
+              {
+                def: "珍貴的寶物。",
+                synonyms: '<a href="./#價值連城">價值連城</a>',
+                antonyms: '<a href="./#一錢不值">一錢不值</a>',
+              },
+            ],
+          },
+        ],
+        xrefs: [{ lang: "a", words: ["`老闆~", "`舀~`水~", "`~"] }],
+      },
+      { lang: "h", text: "頭家" },
+      "頭家",
+    );
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const xrefParagraph = doc.querySelector("main > p");
+    expect(xrefParagraph?.textContent).toBe("跨語言對照：老闆、舀水");
+    expect(xrefParagraph?.querySelectorAll("a")).toHaveLength(2);
+    expect(doc.querySelector('a[href="/%E8%80%81%E9%97%86"]')?.textContent).toBe("老闆");
+    expect(doc.querySelector('a[href="/%E8%88%80%E6%B0%B4"]')?.textContent).toBe("舀水");
+    expect(Array.from(doc.querySelectorAll("ol li div")).map((el) => el.textContent)).toEqual([
+      "似：價值連城",
+      "反：一錢不值",
+    ]);
+    expect(Array.from(doc.querySelectorAll("section > div")).map((el) => el.textContent)).toEqual([
+      "似：至寶",
+      "反：廢物",
+    ]);
+  });
 });
 
 describe("applyDictionaryCanonical", () => {
