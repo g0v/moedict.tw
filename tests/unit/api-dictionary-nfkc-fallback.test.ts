@@ -142,6 +142,16 @@ describe("lookupDictionaryEntry — Kangxi radical-block fallback", () => {
 });
 
 describe("handleDictionaryAPI — /a/⼴.json and bare /⼴ sub-routes", () => {
+  it("reports the resolved entry key for canonical URLs without altering the JSON payload", async () => {
+    const env = makeEnv({
+      [`pack/${IDEOGRAPH_BUCKET}.txt`]: JSON.stringify({ [IDEOGRAPH_KEY]: makeYanEntry() }),
+    });
+    const { request, url } = makeRequest(`/api/${encodeURIComponent(RADICAL_YEN)}.json`);
+    const res = await handleDictionaryAPI(request, url, env);
+    expect(res.headers.get("X-Moedict-Headword")).toBe("%E5%B9%BF");
+    expect(await res.json()).toMatchObject({ title: "广" });
+  });
+
   it("GET /a/%E2%BC%B4.json (⼴) resolves via the ideograph bucket, not a 404", async () => {
     const env = makeEnv({
       [`pack/${IDEOGRAPH_BUCKET}.txt`]: JSON.stringify({ [IDEOGRAPH_KEY]: makeYanEntry() }),

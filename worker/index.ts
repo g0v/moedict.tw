@@ -1,21 +1,28 @@
 import {
   handleDictionaryAPI,
-  lookupDictionaryEntry,
   probeDictionaryEntry,
+  resolveDictionaryEntry,
+  type DictionaryAPIResponse,
 } from "../src/api/handleDictionaryAPI";
 import { handleListAPI, isListPath } from "../src/api/handleListAPI";
 import { handleLookupAPI } from "../src/api/handleLookupAPI";
 import { handleStrokeAPI, peekStrokeCorpusDigest } from "../src/api/handleStrokeAPI";
 import { handleOEmbedAPI } from "../src/oembed/handle-oembed-api";
 import { handleEmbedPage } from "../src/oembed/handle-embed-page";
-import { escapeHeadContent, resolveHeadByPath } from "../src/ssr/head";
+import {
+  addDefinitionDescription,
+  dictionaryCanonicalUrl,
+  escapeHeadContent,
+  resolveHeadByPath,
+  SITE_ORIGIN,
+} from "../src/ssr/head";
+import { renderEntry } from "../src/ssr/entry";
 import { handleImageGeneration } from "../src/utils/image-generation";
 import { CACHE_CONTROL, handleCachePurge } from "../src/api/cache";
 import { handleCnsAPI } from "../src/api/handleCnsAPI";
 import type { CachePurger } from "../src/api/cache";
 import { fetchDictionaryObjectText, resolveDictionaryPointerState } from "../src/api/r2-json-cache";
 import {
-  buildDefinitionDescription,
   classifyRoute,
   parseDictionaryRoute,
   type DictionaryEntryLike,
@@ -72,17 +79,14 @@ interface Env extends ZoneCachePurgerEnv {
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   DICTIONARY_DATA_VERSION?: string;
 }
-async function injectHeadMetadata(html: string, pathname: string, env: Env): Promise<string> {
+function injectHeadMetadata(
+  html: string,
+  pathname: string,
+  entry: DictionaryAPIResponse | null = null,
+): string {
   const head = resolveHeadByPath(pathname);
   const dictionaryRoute = parseDictionaryRoute(pathname);
-  if (dictionaryRoute?.text) {
-    const entry = await lookupDictionaryEntry(dictionaryRoute.text, dictionaryRoute.lang, env);
-    const richDescription = buildDefinitionDescription(entry as DictionaryEntryLike | null);
-    if (richDescription) {
-      head.description = richDescription;
-      head.ogDescription = richDescription;
-    }
-  }
+  addDefinitionDescription(head, entry as DictionaryEntryLike | null);
 
   const title = escapeHeadContent(head.title);
   const description = escapeHeadContent(head.description);
@@ -103,60 +107,60 @@ async function injectHeadMetadata(html: string, pathname: string, env: Env): Pro
     : "</head>";
 
   return html
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${title}</title>`)
+    .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${title}</title>`)
     .replace(
       /<meta\s+name=["']description["'][^>]*>/i,
-      `<meta name="description" content="${description}" />`,
+      () => `<meta name="description" content="${description}" />`,
     )
     .replace(
       /<meta\s+property=["']og:title["'][^>]*>/i,
-      `<meta property="og:title" content="${ogTitle}" />`,
+      () => `<meta property="og:title" content="${ogTitle}" />`,
     )
     .replace(
       /<meta\s+property=["']og:description["'][^>]*>/i,
-      `<meta property="og:description" content="${ogDescription}" />`,
+      () => `<meta property="og:description" content="${ogDescription}" />`,
     )
     .replace(
       /<meta\s+property=["']og:url["'][^>]*>/i,
-      `<meta property="og:url" content="${ogUrl}" />`,
+      () => `<meta property="og:url" content="${ogUrl}" />`,
     )
     .replace(
       /<meta\s+property=["']og:image["'][^>]*>/i,
-      `<meta property="og:image" content="${ogImage}" />`,
+      () => `<meta property="og:image" content="${ogImage}" />`,
     )
     .replace(
       /<meta\s+property=["']og:image:type["'][^>]*>/i,
-      `<meta property="og:image:type" content="${ogImageType}" />`,
+      () => `<meta property="og:image:type" content="${ogImageType}" />`,
     )
     .replace(
       /<meta\s+property=["']og:image:width["'][^>]*>/i,
-      `<meta property="og:image:width" content="${ogImageWidth}" />`,
+      () => `<meta property="og:image:width" content="${ogImageWidth}" />`,
     )
     .replace(
       /<meta\s+property=["']og:image:height["'][^>]*>/i,
-      `<meta property="og:image:height" content="${ogImageHeight}" />`,
+      () => `<meta property="og:image:height" content="${ogImageHeight}" />`,
     )
     .replace(
       /<meta\s+name=["']twitter:title["'][^>]*>/i,
-      `<meta name="twitter:title" content="${ogTitle}" />`,
+      () => `<meta name="twitter:title" content="${ogTitle}" />`,
     )
     .replace(
       /<meta\s+name=["']twitter:description["'][^>]*>/i,
-      `<meta name="twitter:description" content="${ogDescription}" />`,
+      () => `<meta name="twitter:description" content="${ogDescription}" />`,
     )
     .replace(
       /<meta\s+name=["']twitter:image["'][^>]*>/i,
-      `<meta name="twitter:image" content="${twitterImage}" />`,
+      () => `<meta name="twitter:image" content="${twitterImage}" />`,
     )
     .replace(
       /<meta\s+name=["']twitter:site["'][^>]*>/i,
-      `<meta name="twitter:site" content="${twitterSite}" />`,
+      () => `<meta name="twitter:site" content="${twitterSite}" />`,
     )
     .replace(
       /<meta\s+name=["']twitter:creator["'][^>]*>/i,
-      `<meta name="twitter:creator" content="${twitterCreator}" />`,
+      () => `<meta name="twitter:creator" content="${twitterCreator}" />`,
     )
-    .replace("</head>", oembedLink);
+    .replace("</head>", () => oembedLink);
 }
 
 /**
@@ -166,8 +170,8 @@ async function injectHeadMetadata(html: string, pathname: string, env: Env): Pro
  * file copyright notices against those URLs. Serve the site's default head
  * plus noindex instead; the client still hydrates the 字圖 fallback.
  */
-async function injectMissHeadMetadata(html: string, _pathname: string, env: Env): Promise<string> {
-  const head = await injectHeadMetadata(html, "/", env);
+function injectMissHeadMetadata(html: string): string {
+  const head = injectHeadMetadata(html, "/");
   return head.replace("</head>", '<meta name="robots" content="noindex" />\n  </head>');
 }
 
@@ -304,6 +308,8 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
       "Disallow: /*.json$",
       "Disallow: /*.png$",
       "Allow: /",
+      "",
+      `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
     ].join("\n");
     const headers = new Headers({
       "Content-Type": "text/plain; charset=utf-8",
@@ -616,22 +622,43 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
   }
 
   if (shouldRenderHtmlShell(request, url)) {
-    // R4: entry-shaped bare word paths that resolve to no headword get a
-    // real 404 with a neutral, noindex head (shell body otherwise intact).
-    // Non-entry kinds (/, /about, /@部首, /=分類, /'*清單, invalid encoding)
-    // and data-layer failures (probe null) fail open to the current behavior.
     const route = classifyRoute(url.pathname);
-    const isMiss =
-      route.kind === "entry" && route.text
-        ? (await probeDictionaryEntry(route.text, route.lang, env)) === false
-        : false;
+    if (route.kind !== "entry" || !route.text) {
+      return renderHtmlShellWithFallback(request, env, url.pathname, (html, path) =>
+        injectHeadMetadata(html, path),
+      );
+    }
+
+    // HEAD only needs existence. For GET, a single resolution supplies status, head and body.
+    const result =
+      request.method === "HEAD" ? null : await resolveDictionaryEntry(route.text, route.lang, env);
+    const exists = result
+      ? result.kind === "unavailable"
+        ? null
+        : result.kind === "hit"
+      : await probeDictionaryEntry(route.text, route.lang, env);
     const shellResponse = await renderHtmlShellWithFallback(
       request,
       env,
       url.pathname,
-      isMiss ? injectMissHeadMetadata : injectHeadMetadata,
+      (html, path) => {
+        if (exists === false) return injectMissHeadMetadata(html);
+        if (result?.kind !== "hit") return injectHeadMetadata(html, path);
+        const canonical = escapeHeadContent(
+          dictionaryCanonicalUrl(route.lang, result.resolvedText),
+        );
+        return injectHeadMetadata(html, path, result.entry)
+          .replace("</head>", () => `<link rel="canonical" href="${canonical}" />\n  </head>`)
+          .replace(
+            '<div id="root"></div>',
+            () => `<div id="root">${renderEntry(result.entry, route, result.resolvedText)}</div>`,
+          );
+      },
+      false,
     );
-    return isMiss ? notFoundShellResponse(request, shellResponse) : shellResponse;
+    if (exists === false) return notFoundShellResponse(request, shellResponse);
+    if (exists === null) shellResponse.headers.set("Cache-Control", "no-store");
+    return shellResponse;
   }
 
   const staticResponse = await serveAssetWithFallback(request, env);

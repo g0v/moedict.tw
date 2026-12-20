@@ -122,13 +122,26 @@ request 路徑只能用 `tryDecodeURIComponent`，勿裸呼 `decodeURIComponent`
 
 ### 未命中詞條的 HTTP 狀態
 
-只有 `entry` 路徑且 `probeDictionaryEntry(...) === false` 才由 `notFoundShellResponse` 回 **404 + SPA shell + `no-store`**。
-命中（含 NFKC fallback）或資料層無法判定（`null`）時，正常 shell 回 200。首頁、靜態頁、部首、分類、清單與壞編碼不查詞。
+只有 `entry` 路徑且查詢已確認無詞條才由 `notFoundShellResponse` 回 **404 + SPA shell + `no-store`**。
+命中（含 NFKC fallback）回 200；資料層無法判定時仍回 200 SPA shell，但不快取。首頁、靜態頁、部首、分類、清單與壞編碼不查詞。
 若 shell 本身取不到，確定查無此詞回空 body 的 404，其餘回 503；兩者都 `no-store`。
 
 兩種未命中 404 都加 `X-Robots-Tag: noindex`。有 shell 時，`injectMissHeadMetadata` 用首頁 head 加 robots noindex，
 不得把查詢字串寫入 `<title>` 或 `og:*`。SPA 共用同一份 document，轉到非詞條頁或 `DictionaryPage` 查到詞條時，
 用 `src/ssr/head.ts` 的 `clearMissRobotsMeta()` 移除該 meta。
+
+### 詞條正文 SSR 與 Sitemap
+
+詞條 GET 用 `resolveDictionaryEntry` 一次查詢取得正文、head 與首屏 JSON；HEAD 只探測存在狀態。
+只在命中時注入 canonical，去除 `/<數字>` 並使用實際命中鍵。React 用 JSON 初始化首屏，之後從原有 API 的
+`X-Moedict-Headword`（UTF-8 percent encoding）讀命中鍵，不改 JSON 格式；
+詞條 HTML 不使用共用 shell 的 ETag。正文沿用既有 HTML 白名單，將 `./#` 互見連結轉成同站可爬取路徑，
+不改 pack 或公開 API。
+
+`vp run build` 最後從四語數字 pack shard 產生 `dist/client/sitemap.xml` 和各語分卷，
+跟隨 SITE_ASSETS 及發版 R2 fallback 發布；`vp run build-sitemap` 可單獨重建檢查。
+`robots.txt` 公告 sitemap，但繼續排除 `/api/`、JSON 與字圖：首屏閱讀不靠 API。
+只更新 R2 字典不會重建 sitemap，詞目增刪於下一次網站發布反映。
 
 ## UI 慣例與結構性防護
 

@@ -432,6 +432,23 @@ html body {
   background-color: var(--moe-bg, #fff);
   color: var(--moe-text, #333);
 }
+
+/* Visible until the interactive dictionary commits its first render. */
+.entry-ssr {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.entry-ssr a {
+  color: var(--moe-link, #0645ad);
+  text-decoration: underline;
+}
+.entry-ssr footer {
+  margin-block: 1.5rem;
+}
+
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) body {
     background-image: none;

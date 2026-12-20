@@ -39,8 +39,11 @@ test("dictionary markup retains formatting without active content", async ({ pag
       }),
     });
   });
-  await page.goto("/%E8%90%8C");
+  await page.goto("/%E8%90%8C%E8%8A%BD");
   await waitForAppReady(page);
+  await page.locator("#query").fill("萌");
+  await page.locator("#query").press("Enter");
+  await expect(page).toHaveURL(/\/%E8%90%8C$/);
   const definition = page.locator(".result .definition .def").first();
   await expect(definition).toContainText("字");
   await expect(definition.locator("sup")).toHaveText("1");

@@ -111,6 +111,14 @@ export function collectDictionaryFixtures(): FixtureEntry[] {
     });
   }
 
+  const compatibilityHeadwordKey = `pack/${bucketOf("广", "a")}.txt`;
+  entries.push({
+    bucket: "DICTIONARY",
+    key: compatibilityHeadwordKey,
+    body: required(path.join(DATA_DICT, compatibilityHeadwordKey), compatibilityHeadwordKey),
+    httpMetadata: { contentType: "text/plain; charset=utf-8" },
+  });
+
   const taiwaneseReadingOnlyWord = "蛇";
   const taiwaneseReadingOnlyBucket = bucketOf(taiwaneseReadingOnlyWord, "t");
   const taiwaneseReadingOnlyKey = `ptck/${taiwaneseReadingOnlyBucket}.txt`;

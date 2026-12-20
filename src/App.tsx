@@ -22,6 +22,8 @@ import {
   saveScrollPosition,
 } from "./utils/scroll-position";
 import { applyHeadByPath } from "./ssr/head";
+import { applyDictionaryCanonical } from "./ssr/canonical-document";
+import { classifyRoute } from "./utils/dictionary-route";
 import "./App.css";
 
 /**
@@ -138,7 +140,11 @@ function HeadManager() {
   const location = useLocation();
 
   useEffect(() => {
-    applyHeadByPath(location.pathname);
+    const route = classifyRoute(location.pathname);
+    if (route.kind !== "entry" || !route.text) {
+      applyHeadByPath(location.pathname);
+      applyDictionaryCanonical(null);
+    }
   }, [location.pathname]);
 
   return null;

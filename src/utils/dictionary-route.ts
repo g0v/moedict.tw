@@ -11,6 +11,8 @@
 
 export type DictionaryLang = "a" | "t" | "h" | "c";
 
+export const DICTIONARY_HEADWORD_HEADER = "X-Moedict-Headword";
+
 export interface DictionaryDefinition {
   def?: string;
 }

@@ -1,9 +1,17 @@
-export type DictionaryLang = "a" | "t" | "h" | "c";
+import {
+  classifyRoute,
+  DICTIONARY_HEADWORD_HEADER,
+  tryDecodeURIComponent,
+  type DictionaryLang,
+} from "./dictionary-route";
+
+export type { DictionaryLang } from "./dictionary-route";
 
 interface DictionaryResponse {
   ok: boolean;
   status: number;
   data: unknown;
+  resolvedText?: string;
 }
 
 const DICTIONARY_CACHE_LIMIT = 300;
@@ -49,6 +57,8 @@ async function requestDictionary(token: string, signal?: AbortSignal): Promise<D
     ok: response.ok,
     status: response.status,
     data,
+    resolvedText:
+      tryDecodeURIComponent(response.headers.get(DICTIONARY_HEADWORD_HEADER) ?? "") || undefined,
   };
 }
 
@@ -60,6 +70,29 @@ export function readCachedDictionaryEntry(
   if (!normalized) return null;
   const key = buildCacheKey(normalized, lang);
   return RESPONSE_CACHE.get(key) ?? null;
+}
+
+export function seedDictionaryEntry(pathname: string, json: string): boolean {
+  const route = classifyRoute(pathname);
+  if (route.kind !== "entry" || !route.text) return false;
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return false;
+  }
+  if (!data || typeof data !== "object" || !("entry" in data)) return false;
+  if (!("lang" in data) || data.lang !== route.lang) return false;
+  if (!("text" in data) || data.text !== route.text) return false;
+  if (!("resolvedText" in data) || typeof data.resolvedText !== "string") return false;
+  if (!data.entry || typeof data.entry !== "object" || Array.isArray(data.entry)) return false;
+  writeResponseCache(buildCacheKey(normalizeWord(route.text), route.lang), {
+    ok: true,
+    status: 200,
+    data: data.entry,
+    resolvedText: data.resolvedText,
+  });
+  return true;
 }
 
 export async function fetchDictionaryEntry(
