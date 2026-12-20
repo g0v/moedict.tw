@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { SvgIcon } from "./SvgIcon";
 import { fetchDictionaryEntry, type DictionaryLang } from "../utils/dictionary-cache";
+import { buildDictionaryPathname } from "../utils/dictionary-route";
 import { formatBopomofo, formatPinyin } from "../utils/bopomofo-pinyin-utils";
 import { isOfflineApp } from "../utils/offline-app";
 
@@ -154,7 +155,14 @@ interface CharacterImageViewProps {
   terms: string[];
   lang: DictionaryLang;
   langTokenPrefix: string;
+  showOtherDictionaries: boolean;
 }
+
+const OTHER_DICTIONARIES = [
+  { lang: "t", label: "臺灣台語" },
+  { lang: "h", label: "臺灣客語" },
+  { lang: "c", label: "兩岸詞典" },
+] as const;
 
 interface TermSegment {
   part: string;
@@ -294,6 +302,42 @@ function extractDef(data: unknown): string {
   return expandDef(result);
 }
 
+function OtherDictionaryRow({
+  word,
+  dictionary: { lang, label },
+}: {
+  word: string;
+  dictionary: (typeof OTHER_DICTIONARIES)[number];
+}) {
+  const [definition, setDefinition] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchDictionaryEntry(word, lang, controller.signal)
+      .then((response) => {
+        // A successful compatibility fallback may resolve to a different headword.
+        if (!controller.signal.aborted && response.ok && response.resolvedText === word) {
+          setDefinition(extractDef(response.data));
+        }
+      })
+      .catch(() => {
+        // An unavailable dictionary does not get a link or block other results.
+      });
+    return () => controller.abort();
+  }, [lang, word]);
+
+  if (definition === null) return null;
+  return (
+    <tr>
+      <td className="charimg-definition" colSpan={2}>
+        <Link className="charimg-source-link" to={buildDictionaryPathname(lang, word)}>
+          {label}：{word}
+        </Link>
+        {definition && <div>{definition}</div>}
+      </td>
+    </tr>
+  );
+}
+
 /** 第一個 heteronym 的整詞羅馬拼音（RESCOPE #169：與 src/utils/image-generation.ts
  *  的 fetchWholeWordRomanization 相同慣例——lang='h' 一律回傳空字串；'pinyin'
  *  欄位缺席時退回 'trs'，兩者皆由伺服端資料直接提供，不在前端推導）。 */
@@ -382,6 +426,7 @@ export function CharacterImageView({
   terms,
   lang,
   langTokenPrefix,
+  showOtherDictionaries,
 }: CharacterImageViewProps) {
   const navigate = useNavigate();
   const [segments, setSegments] = useState<TermSegment[]>([]);
@@ -776,6 +821,25 @@ export function CharacterImageView({
             color: #333;
           }
 
+          .charimg-result .charimg-definition {
+            vertical-align: top;
+            padding: 16px 12px;
+            color: #006;
+            text-align: left;
+            line-height: 1.6;
+            font-size: 1.05em;
+            word-break: break-word;
+          }
+
+          .charimg-result .charimg-definition a {
+            color: inherit;
+          }
+
+          .charimg-result .charimg-source-link {
+            text-decoration: underline;
+            text-underline-offset: .15em;
+          }
+
           @media print {
             .charimg-result .charimg-controls {
               display: none !important;
@@ -923,6 +987,14 @@ export function CharacterImageView({
           }}
         >
           <tbody>
+            {showOtherDictionaries &&
+              OTHER_DICTIONARIES.map((dictionary) => (
+                <OtherDictionaryRow
+                  key={`${dictionary.lang}:${queryWord}`}
+                  word={queryWord}
+                  dictionary={dictionary}
+                />
+              ))}
             {segmentsLoading ? (
               <tr>
                 <td
@@ -974,23 +1046,9 @@ export function CharacterImageView({
                       </div>
                     )}
                   </td>
-                  <td
-                    style={{
-                      verticalAlign: "top",
-                      padding: "16px 12px",
-                      color: "#006",
-                      textAlign: "left",
-                      lineHeight: 1.6,
-                      fontSize: "1.05em",
-                      wordBreak: "break-word",
-                    }}
-                  >
+                  <td className="charimg-definition">
                     {segment.href ? (
-                      <a
-                        href={segment.href}
-                        style={{ color: "#006" }}
-                        onClick={(e) => handleTermClick(e, segment.href!)}
-                      >
+                      <a href={segment.href} onClick={(e) => handleTermClick(e, segment.href!)}>
                         {segment.def || segment.part}
                       </a>
                     ) : (

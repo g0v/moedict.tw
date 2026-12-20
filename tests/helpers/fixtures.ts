@@ -111,6 +111,16 @@ export function collectDictionaryFixtures(): FixtureEntry[] {
     });
   }
 
+  // #196: load both real buckets to verify the Mandarin miss and two-strait hit.
+  for (const key of ["pack/920.txt", "pcck/24.txt"]) {
+    entries.push({
+      bucket: "DICTIONARY",
+      key,
+      body: required(path.join(DATA_DICT, key), key),
+      httpMetadata: { contentType: "text/plain; charset=utf-8" },
+    });
+  }
+
   const compatibilityHeadwordKey = `pack/${bucketOf("广", "a")}.txt`;
   entries.push({
     bucket: "DICTIONARY",

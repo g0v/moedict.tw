@@ -100,6 +100,7 @@ interface DictionaryState {
   entry: DictionaryAPIResponse | null;
   terms: string[];
   error: string | null;
+  mandarinMiss?: string;
 }
 
 interface CnsAttributes {
@@ -782,7 +783,13 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
         ? ((payload as DictionaryErrorResponse).terms ?? [])
         : [];
       const message = (payload as DictionaryErrorResponse).message ?? `查詢失敗 (${result.status})`;
-      setState({ loading: false, entry: null, terms, error: terms.length > 0 ? null : message });
+      setState({
+        loading: false,
+        entry: null,
+        terms,
+        error: terms.length > 0 ? null : message,
+        mandarinMiss: lang === "a" && result.status === 404 ? queryWord : undefined,
+      });
     };
 
     const cached = readCachedDictionaryEntry(queryWord, lang);
@@ -798,6 +805,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
       loading: true,
       terms: [],
       error: null,
+      mandarinMiss: undefined,
     }));
     setPlayingAudioId(null);
 
@@ -996,6 +1004,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
           terms={state.terms}
           lang={lang}
           langTokenPrefix={langTokenPrefix}
+          showOtherDictionaries={lang === "a" && state.mandarinMiss === queryWord}
         />
         {cnsFallback.record && (
           <div className="result">

@@ -1641,6 +1641,33 @@ test.describe("special routes", () => {
 });
 
 test.describe("404 / fallback paths", () => {
+  test("字圖 exposes the two-strait definition for 龘 without turning the Mandarin miss into a hit", async ({
+    page,
+    request,
+  }) => {
+    const word = encodeURIComponent("龘");
+    for (const path of [`/${word}.json`, `/api/${word}.json`]) {
+      const json = await request.get(path);
+      expect(json.status()).toBe(404);
+      expect(await json.json()).toEqual({ terms: ["龘"] });
+    }
+
+    const response = await page.goto(`/${word}`);
+    expect(response?.status()).toBe(404);
+    expect(response?.headers()["x-robots-tag"]).toBe("noindex");
+    const card = page.locator(".charimg-result");
+    await expect(card.getByRole("img", { name: "龘" }).first()).toBeVisible();
+    const source = card.getByRole("link", { name: "兩岸詞典：龘" });
+    await expect(source).toHaveAttribute("href", `/~${word}`);
+    await expect(card.getByText("龍飛的樣子", { exact: false })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/${word}$`));
+
+    await source.click();
+    await expect(page).toHaveURL(new RegExp(`/~${word}$`));
+    await waitForEntryHydration(page, "龘");
+    await expect(card).toHaveCount(0);
+  });
+
   test("unknown word answers 404 but still serves the SPA shell body", async ({ page }) => {
     // R4 (worker/index.ts notFoundShellResponse): an entry-shaped path whose
     // probeDictionaryEntry() is a definitive miss gets a real 404 status so

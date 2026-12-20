@@ -8,7 +8,7 @@ import { defineConfig, type Plugin, type ProxyOptions, lazyPlugins } from "vite-
 import react from "@vitejs/plugin-react";
 
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { tryDecodeURIComponent } from "./src/utils/dictionary-route";
+import { DICTIONARY_HEADWORD_HEADER, tryDecodeURIComponent } from "./src/utils/dictionary-route";
 import { STROKE_JSON_BASE_URL } from "./src/utils/media-cdn";
 import { handleDictionaryAPI } from "./src/api/handleDictionaryAPI";
 import { handleListAPI, isListPath } from "./src/api/handleListAPI";
@@ -221,6 +221,8 @@ async function pipeWebResponse(response: Response, res: ServerResponse): Promise
   const contentType = response.headers.get("Content-Type") ?? "application/json; charset=utf-8";
   res.statusCode = response.status;
   res.setHeader("Content-Type", contentType);
+  const headword = response.headers.get(DICTIONARY_HEADWORD_HEADER);
+  if (headword !== null) res.setHeader(DICTIONARY_HEADWORD_HEADER, headword);
   // Dev server never caches; prod Cache-Control/Cache-Tag are meaningless locally.
   res.setHeader("Cache-Control", "no-store");
   res.end(response.status === 204 ? undefined : await response.text());
