@@ -171,6 +171,29 @@ describe("fetchDictionaryEntry — caching", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
+  it("does not cache an empty entry when aborted after the response headers arrive", async () => {
+    const { fetchDictionaryEntry } = await importFresh();
+    const controller = new AbortController();
+    const word = "龘";
+    const response = new Response(null, {
+      headers: { "X-Moedict-Headword": encodeURIComponent(word) },
+    });
+    const entry = { title: word, heteronyms: [{ definitions: [{ def: "龍飛的樣子" }] }] };
+    vi.spyOn(response, "json").mockImplementation(async () => {
+      controller.abort();
+      throw controller.signal.reason;
+    });
+    globalThis.fetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response)
+      .mockResolvedValueOnce(Response.json(entry));
+
+    await expect(fetchDictionaryEntry(word, "c", controller.signal)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(await fetchDictionaryEntry(word, "c")).toMatchObject({ data: entry });
+  });
+
   it("rejects empty word with an Error", async () => {
     const mod = await importFresh();
     await expect(mod.fetchDictionaryEntry("", "a")).rejects.toThrow(/empty/i);
