@@ -58,7 +58,13 @@ describe("CharacterImage share permalink", () => {
       flushSync(() => {
         root.render(
           <MemoryRouter>
-            <CharacterImageView lang="a" langTokenPrefix="" queryWord="萌" terms={[]} />
+            <CharacterImageView
+              lang="a"
+              langTokenPrefix=""
+              queryWord="萌"
+              terms={[]}
+              showOtherDictionaries={false}
+            />
           </MemoryRouter>,
         );
       });
@@ -132,7 +138,13 @@ describe("CharacterImage print button", () => {
       flushSync(() => {
         root.render(
           <MemoryRouter>
-            <CharacterImageView lang="a" langTokenPrefix="" queryWord="萌" terms={[]} />
+            <CharacterImageView
+              lang="a"
+              langTokenPrefix=""
+              queryWord="萌"
+              terms={[]}
+              showOtherDictionaries={false}
+            />
           </MemoryRouter>,
         );
       });
@@ -269,7 +281,13 @@ describe("GlyphImage offline fallback", () => {
       flushSync(() => {
         root.render(
           <MemoryRouter>
-            <CharacterImageView lang="t" langTokenPrefix="'" queryWord="'水" terms={["玉"]} />
+            <CharacterImageView
+              lang="t"
+              langTokenPrefix="'"
+              queryWord="'水"
+              terms={["玉"]}
+              showOtherDictionaries={false}
+            />
           </MemoryRouter>,
         );
       });
