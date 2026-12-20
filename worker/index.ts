@@ -17,7 +17,8 @@ import {
   SITE_ORIGIN,
 } from "../src/ssr/head";
 import { renderEntry } from "../src/ssr/entry";
-import { handleImageGeneration } from "../src/utils/image-generation";
+import { handleImageGeneration, loadEmojiFontBuffer } from "../src/utils/image-generation";
+import { EMOJI_GLYPH_VERSION, hasEmojiGlyph } from "../src/utils/emoji-glyph";
 import { CACHE_CONTROL, handleCachePurge } from "../src/api/cache";
 import { handleCnsAPI } from "../src/api/handleCnsAPI";
 import type { CachePurger } from "../src/api/cache";
@@ -25,6 +26,7 @@ import { fetchDictionaryObjectText, resolveDictionaryPointerState } from "../src
 import {
   classifyRoute,
   parseDictionaryRoute,
+  tryDecodeURIComponent,
   type DictionaryEntryLike,
 } from "../src/utils/dictionary-route";
 import {
@@ -713,6 +715,7 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
       FONTS: env.FONTS,
       ASSETS: getAssetsBucket(env) ?? undefined,
       DICTIONARY: env.DICTIONARY,
+      loadEmojiFont: () => loadEmojiFontBuffer(env, url.origin),
     });
   }
 
@@ -755,10 +758,15 @@ export function isEdgeCacheable(request: Request, response: Response): boolean {
   return !contentType.includes("text/html");
 }
 
+function isEmojiGlyphPng(pathname: string): boolean {
+  return pathname.endsWith(".png") && hasEmojiGlyph(tryDecodeURIComponent(pathname) ?? pathname);
+}
+
 /**
  * Routes whose *data* network responses must not be retained by the zone CDN.
  * These are URLs whose origin bytes change without the public URL changing
- * (dictionary pointer promotion, stroke corpus promotion, CNS upload).
+ * (dictionary pointer promotion, stroke corpus promotion, CNS upload), plus
+ * Emoji PNGs whose renderer is versioned in the Worker Cache API.
  *
  * Explicitly excluded: hashed `/assets/*`, HTML shells (including `/embed/*`
  * HTML and bare SPA paths under `/a|t|h|c/…` without `.json`). HTML is also
@@ -773,6 +781,7 @@ export function shouldBypassZoneCdn(pathname: string, contentType?: string | nul
   if (pathname.startsWith("/api/")) return true;
   // Bare *.json dictionary compatibility routes (not HTML)
   if (pathname.endsWith(".json")) return true;
+  if (isEmojiGlyphPng(pathname)) return true;
   // Legacy bare dictionary paths served as JSON by dispatchCore
   // (e.g. /a/萌, /t/食) — not HTML shells. /embed/* HTML is excluded above.
   if (/^\/(?:a|t|h|c|raw|uni|pua)\//.test(pathname)) return true;
@@ -920,6 +929,10 @@ const ENTRY_EDGE_CACHE_VERSION_PARAM = "__moedict_ver";
 
 export async function deriveEntryEdgeCacheKey(request: Request, env: Env): Promise<Request | null> {
   const url = new URL(request.url);
+  if (isEmojiGlyphPng(url.pathname)) {
+    url.searchParams.set("__moedict_emoji", EMOJI_GLYPH_VERSION);
+    return new Request(url.toString(), request);
+  }
   if (!isEntryRoutePath(url.pathname)) {
     return request;
   }

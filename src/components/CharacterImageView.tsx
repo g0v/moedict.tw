@@ -4,6 +4,7 @@ import { SvgIcon } from "./SvgIcon";
 import { fetchDictionaryEntry, type DictionaryLang } from "../utils/dictionary-cache";
 import { formatBopomofo, formatPinyin } from "../utils/bopomofo-pinyin-utils";
 import { isOfflineApp } from "../utils/offline-app";
+import { EMOJI_GLYPH_VERSION, hasEmojiGlyph } from "../utils/emoji-glyph";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function renderFormattedPhonetics(markup: string) {
@@ -140,6 +141,7 @@ function setStoredRomanize(value: boolean): void {
 function charImgUrl(word: string, font: string, lang: DictionaryLang, romanize: boolean): string {
   const base = `https://www.moedict.tw/${encodeURIComponent(word)}.png`;
   const params = new URLSearchParams();
+  if (hasEmojiGlyph(word)) params.set("emoji", EMOJI_GLYPH_VERSION);
   if (font !== "kai") params.set("font", font);
   if (romanize) {
     params.set("romanize", "1");

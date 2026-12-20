@@ -184,6 +184,44 @@ describe("getTwKaiShardKey", () => {
 });
 
 describe("generateTextSVGWithR2Fonts", () => {
+  it.each(["😀", "👩‍💻"])("draws %s inside the nine-grid with real WASM", async (emoji) => {
+    await ensureResvgWasm();
+    const font = new Uint8Array(
+      fs.readFileSync(path.resolve(__dirname, "../../public/fonts/NotoEmoji.ttf")),
+    );
+    const { svg } = await generateTextSVGWithR2Fonts(emoji, "kai", makeFontsEnv({}));
+    const renderer = new ResvgWasm(svg, { font: { fontBuffers: [font] } });
+    const png = renderer.render();
+    try {
+      const { width, height, pixels } = png;
+      expect([width, height]).toEqual([375, 375]);
+      let ink = 0;
+      let top = height;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] < 50 && pixels[i + 1] < 50 && pixels[i + 2] < 50) {
+          ink++;
+          top = Math.min(top, Math.floor(i / 4 / width));
+        }
+      }
+      const gridPixel = (128 * width + 20) * 4;
+      expect(ink).toBeGreaterThan(1000); // Not a blank tile.
+      expect(top).toBeGreaterThan(20); // The former crossed box hits the top edge.
+      expect(pixels[gridPixel]).toBeGreaterThan(pixels[gridPixel + 1] + 50);
+    } finally {
+      png.free();
+      renderer.free();
+    }
+  });
+
+  it("keeps a joined emoji together in one nine-grid cell without an SVG lookup", async () => {
+    const get = vi.fn(async () => null);
+    const result = await generateTextSVGWithR2Fonts("👩‍💻", "kai", { FONTS: { get } });
+    expect(result.svg).toContain('viewBox="0 0 375 375"');
+    expect(result.svg).toMatch(/font-family="Noto Emoji"[^>]*>👩‍💻<\/text>/);
+    expect(result.missingCodepoints).toEqual([]);
+    expect(get).not.toHaveBeenCalled();
+  });
+
   it("splits by Unicode code point, not UTF-16 code unit, for a supplementary-plane headword", async () => {
     // 𣁳仔 (U+23073, U+4ED4) — 𣁳 is a surrogate pair in JS strings; the old
     // text[i]/text.length loop treated the two surrogate halves as separate

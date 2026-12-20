@@ -1,9 +1,11 @@
 import { Resvg, type ResvgRenderOptions } from "@cf-wasm/resvg";
 import { CACHE_CONTROL } from "../api/cache";
+import { serveAssetWithFallback, type FallbackEnv } from "../api/release-fallback";
 import { stripLangPrefix, tryDecodeURIComponent, type DictionaryLang } from "./dictionary-route";
 import { bucketOf } from "../api/handleDictionaryAPI";
 import { readR2JsonCached, type R2JsonSource } from "../api/r2-json-cache";
 import { isTauhuOoCodepoint } from "./tauhu-oo-ranges";
+import { hasEmojiGlyph } from "./emoji-glyph";
 import {
   cachedObjectText,
   cachedObjectBytes,
@@ -51,6 +53,7 @@ interface Env {
   /** R2-backed static asset bucket；用來讀取 Tauhu Oo 補完字型（見 loadFallbackFontBuffer）、
    *  以及 romanize=1 caption 用的 Fira Sans OT 字型（見 loadCaptionFontBuffer）。 */
   ASSETS?: AssetBucket;
+  loadEmojiFont?: () => Promise<Uint8Array | null>;
   /** R2-backed dictionary bucket；romanize=1 時讀取整詞羅馬拼音（見
    *  fetchWholeWordRomanization）。一般字圖請求（無 romanize、lang 不合法、
    *  或未提供）完全用不到，也不會多打 R2（見該函式的 fail-open 短路）。 */
@@ -101,6 +104,57 @@ const FALLBACK_FONT_FAMILY = "Tauhu Oo 20.05";
 const TW_KAI_FONT_FAMILY = "TW-MOE-Std-Kai";
 const MAX_SHARDS_PER_REQUEST = 2;
 const MAX_ISOLATE_SHARD_CACHE_SIZE = 2;
+const EMOJI_FONT_FAMILY = "Noto Emoji";
+const EMOJI_FONT_PATH = "/fonts/NotoEmoji.ttf";
+const EMOJI_FONT_MAX_BYTES = 2 * 1024 * 1024;
+const emojiFontCache = new WeakMap<object, Promise<Uint8Array | null>>();
+
+export function loadEmojiFontBuffer(env: FallbackEnv, origin: string) {
+  const binding = env.SITE_ASSETS ?? env.ASSETS;
+  const cached = emojiFontCache.get(binding);
+  if (cached) return cached;
+  const loading = (async () => {
+    try {
+      const response = await serveAssetWithFallback(
+        new Request(new URL(EMOJI_FONT_PATH, origin)),
+        env,
+      );
+      if (response?.ok) {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        // Check the TrueType sfnt signature; a SPA fallback is not a font.
+        if (
+          bytes.length >= 4 &&
+          bytes.length <= EMOJI_FONT_MAX_BYTES &&
+          new DataView(bytes.buffer).getUint32(0) === 0x00010000
+        ) {
+          return bytes;
+        }
+      }
+    } catch (error) {
+      console.error("Unable to load the Emoji glyph font:", error);
+    }
+    return null;
+  })().then((bytes) => {
+    if (!bytes) emojiFontCache.delete(binding);
+    return bytes;
+  });
+  emojiFontCache.set(binding, loading);
+  return loading;
+}
+
+const glyphSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+function glyphCells(text: string): string[] {
+  if (!hasEmojiGlyph(text)) return Array.from(text).slice(0, 50);
+  const cells: string[] = [];
+  for (const { segment } of glyphSegmenter.segment(text)) {
+    if (hasEmojiGlyph(segment)) cells.push(segment);
+    else cells.push(...Array.from(segment).slice(0, 50 - cells.length));
+    if (cells.length === 50) break;
+  }
+  return cells;
+}
+
 /**
  * 依 Unicode code point 對應至 TW-Kai 8 個分片字型檔資產鍵
  */
@@ -186,15 +240,14 @@ export async function handleImageGeneration(url: URL, env: Env): Promise<Respons
   const captionLang = isDictionaryLangValue(langParam) ? langParam : null;
 
   try {
-    // 限制文字長度
-    // 以 Unicode 碼點（而非 UTF-16 code unit）截斷，避免切斷增補平面字元的 surrogate pair
-    const displayText = Array.from(cleanText).slice(0, 50).join("");
+    const cells = glyphCells(cleanText);
+    const hasEmoji = cells.some(hasEmojiGlyph);
 
-    // 檢查字體是否在 R2 中可用
     const fontName = getFontName(fontParam);
-    const isFontAvailable = await checkFontAvailability(fontName, env);
-
-    if (!isFontAvailable) {
+    // Pure Emoji uses the bundled font regardless of the selected CJK font.
+    const needsSelectedFont =
+      !hasEmoji || cells.some((cell) => cell !== " " && !hasEmojiGlyph(cell));
+    if (needsSelectedFont && !(await checkFontAvailability(fontName, env))) {
       // 如果字體不可用，返回純文字錯誤說明
       const errorMessage = `目前R2中尚無${fontName}字體，待更新`;
 
@@ -217,8 +270,12 @@ export async function handleImageGeneration(url: URL, env: Env): Promise<Respons
         : "";
 
     // 生成 SVG 圖片，使用 R2 中的字體 SVG 檔案
-    const { svg, usedFallbackGlyph, hasCaption, missingCodepoints } =
-      await generateTextSVGWithR2Fonts(displayText, fontParam, env, romanization);
+    const { svg, usedFallbackGlyph, hasCaption, missingCodepoints } = await renderGlyphCardSvg(
+      cells,
+      fontParam,
+      env,
+      romanization,
+    );
     // 若有字元在 R2 找不到逐字 SVG（例如增補平面的罕見字/方言用字），必須改用內建
     // Tauhu Oo 補完字型讓 resvg 畫出真正字形；若 hasCaption，還需要額外載入 Fira
     // Sans OT 讓 caption 文字有字型可畫。resvg 在 Workers 環境沒有系統字型，兩者
@@ -228,6 +285,20 @@ export async function handleImageGeneration(url: URL, env: Env): Promise<Respons
     // buffer 一起 push 進同一個 fontBuffers 陣列，互不覆蓋。
     const resvgOptions: ResvgRenderOptions = {};
     const fontBuffers: Uint8Array[] = [];
+    if (hasEmoji) {
+      const emojiFont = await env.loadEmojiFont?.();
+      if (!emojiFont) {
+        return new Response("目前無法載入表情符號字型，請稍後再試", {
+          status: 503,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+            ...getCORSHeaders(),
+          },
+        });
+      }
+      fontBuffers.push(emojiFont);
+    }
     if (usedFallbackGlyph) {
       const fallbackFontBuffer = await loadFallbackFontBuffer(env);
       if (!fallbackFontBuffer) {
@@ -615,8 +686,17 @@ export async function fetchWholeWordRomanization(
  * （如 𣁳 U+23073）被拆成兩個 surrogate half，多算格數、也查不到正確的字體 SVG。
  * 回傳的 usedFallbackGlyph 讓呼叫端知道是否要另外載入補完字型給 resvg 使用。
  */
-export async function generateTextSVGWithR2Fonts(
+export function generateTextSVGWithR2Fonts(
   text: string,
+  font: string,
+  env: Env,
+  romanization?: string,
+): ReturnType<typeof renderGlyphCardSvg> {
+  return renderGlyphCardSvg(glyphCells(text), font, env, romanization);
+}
+
+async function renderGlyphCardSvg(
+  chars: string[],
   font: string,
   env: Env,
   romanization?: string,
@@ -626,7 +706,6 @@ export async function generateTextSVGWithR2Fonts(
   hasCaption: boolean;
   missingCodepoints: number[];
 }> {
-  const chars = Array.from(text);
   const { width, height } = calculateLayout(chars.length);
   const cellSize = 375;
   const charWidth = 360; // 九宮格間距
@@ -669,6 +748,7 @@ export async function generateTextSVGWithR2Fonts(
 
   // 生成文字元素 - 使用 R2 中的 SVG 檔案
   const textElements = [];
+  const hasEmoji = chars.some(hasEmojiGlyph);
   let usedFallbackGlyph = false;
   const missingCodepoints: number[] = [];
 
@@ -689,6 +769,14 @@ export async function generateTextSVGWithR2Fonts(
     // 計算文字位置：使用原本的邏輯
     const x = margin + col * charWidth + charWidth / 2;
     const y = 10 + (padding + row) * cellSize + cellSize / 2;
+
+    if (hasEmojiGlyph(char)) {
+      textElements.push(
+        `<text x="${x}" y="${y}" dy="0.32em" font-family="${EMOJI_FONT_FAMILY}" font-size="285px" fill="#000" text-anchor="middle">${escapeXmlText(char)}</text>`,
+      );
+      continue;
+    }
+    if (char === " " && hasEmoji) continue;
 
     // 獲取字符的 Unicode 編碼
     const unicode = char.codePointAt(0);

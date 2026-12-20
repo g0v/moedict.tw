@@ -27,7 +27,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Mock } from "vite-plus/test";
-import workerDefault, { dispatch } from "../../worker/index";
+import workerDefault, { deriveEntryEdgeCacheKey, dispatch } from "../../worker/index";
 import * as dictionaryAPI from "../../src/api/handleDictionaryAPI";
 import { resvgCalls } from "../helpers/stubs/resvg";
 
@@ -206,6 +206,46 @@ describe("dispatch — *.png image generation fallback", () => {
     const res = await dispatch(req("/foo.png"), env);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
+  });
+});
+
+describe("dispatch — Emoji glyph PNG", () => {
+  const pngPath = `/${encodeURIComponent("😀")}.png`;
+
+  it("uses the bundled font without probing the selected CJK SVG font", async () => {
+    const fonts = { get: vi.fn(async () => null) };
+    // The unit resvg stub only needs font bytes; the browser test checks real pixels.
+    const fontBytes = Uint8Array.of(0, 1, 0, 0);
+    const fetch = vi.fn(async (request: Request) =>
+      new URL(request.url).pathname === "/fonts/NotoEmoji.ttf"
+        ? new Response(fontBytes)
+        : new Response(null, { status: 404 }),
+    );
+    const env = makeEnv({ FONTS: fonts, SITE_ASSETS: { fetch } });
+
+    const response = await dispatch(req(`${pngPath}?font=sung`), env);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(response.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
+    expect(fonts.get).not.toHaveBeenCalled();
+    expect(resvgCalls.at(-1)?.options).toMatchObject({ font: { fontBuffers: [fontBytes] } });
+  });
+
+  it("returns 503 no-store instead of caching a broken render when the font is unavailable", async () => {
+    const res = await dispatch(req(pngPath), makeEnv());
+    expect(res.status).toBe(503);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("cannot reuse an unversioned cached Emoji PNG, and preserves the selected font", async () => {
+    const request = req(`${pngPath}?font=sung`);
+    const key = await deriveEntryEdgeCacheKey(request, makeEnv());
+    expect(key?.url).toBe(`${request.url}&__moedict_emoji=1`);
+  });
+
+  it("leaves invalid percent encoding on its existing non-Emoji cache key", async () => {
+    const request = req("/%ZZ.png");
+    expect(await deriveEntryEdgeCacheKey(request, makeEnv())).toBe(request);
   });
 });
 

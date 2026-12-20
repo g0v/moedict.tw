@@ -1,0 +1,27 @@
+import { expect, test } from "./_fixtures";
+
+test("the Emoji 字圖 page requests a versioned PNG and the direct URL serves PNG", async ({
+  page,
+  request,
+}) => {
+  const word = encodeURIComponent("😀");
+  const pngPath = `/${word}.png`;
+
+  // Route the public-host image to the local Worker. This fixture stubs WASM;
+  // image-generation.test.ts separately verifies the actual rendered pixels.
+  await page.route(`**/${word}.png?emoji=*`, async (route) => {
+    const url = new URL(route.request().url());
+    await route.fulfill({ response: await request.get(`${url.pathname}${url.search}`) });
+  });
+  const cardPng = page.waitForResponse(`**/${word}.png?emoji=*`);
+  const response = await page.goto(`/${word}`);
+  expect(response?.status()).toBe(404);
+  const mainGlyph = page.locator(".charimg-glyph-main");
+  await expect(mainGlyph).toBeVisible();
+  await expect(mainGlyph).toHaveAttribute("src", new RegExp(`${word}\\.png\\?emoji=\\d+$`));
+  expect((await cardPng).status()).toBe(200);
+  const png = await request.get(pngPath);
+  expect(png.status()).toBe(200);
+  expect(png.headers()["content-type"]).toBe("image/png");
+  expect(png.headers()["cloudflare-cdn-cache-control"]).toBe("no-store");
+});
