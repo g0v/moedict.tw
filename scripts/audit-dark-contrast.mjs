@@ -479,6 +479,41 @@ async function serveRealLegacyAssets(page) {
   });
 }
 
+function watchStrokeProbe(page, codepointHex) {
+  let settled = false;
+  let resolveProbe = () => {};
+  const promise = new Promise((resolve) => {
+    resolveProbe = resolve;
+  });
+  const targetPath = `/api/stroke-json/${codepointHex}.json`;
+  const isStrokeHead = (req) => {
+    if (req.method() !== "HEAD") return false;
+    try {
+      return new URL(req.url()).pathname.toLowerCase() === targetPath;
+    } catch {
+      return false;
+    }
+  };
+  const finish = (ok) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    page.off("response", onResponse);
+    page.off("requestfailed", onRequestFailed);
+    resolveProbe(ok);
+  };
+  const onResponse = (res) => {
+    if (isStrokeHead(res.request())) finish(res.ok());
+  };
+  const onRequestFailed = (req) => {
+    if (isStrokeHead(req)) finish(true);
+  };
+  const timer = setTimeout(() => finish(null), 15000);
+  page.on("response", onResponse);
+  page.on("requestfailed", onRequestFailed);
+  return { promise, dispose: () => finish(null) };
+}
+
 async function freshPage(browser, viewport, theme, route) {
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
@@ -491,13 +526,37 @@ async function freshPage(browser, viewport, theme, route) {
   await page.locator(READY_SELECTOR).first().waitFor({ state: "visible", timeout: 15000 });
   await setTheme(page, theme);
   if (route === "/=*") await seedStarredWords(page);
-  const response = await page.goto(BASE_URL + encodeURI(route), {
-    waitUntil: "domcontentloaded",
-    timeout: 20000,
-  });
-  await page.locator(READY_SELECTOR).first().waitFor({ state: "visible", timeout: 15000 });
-  await setTheme(page, theme);
-  return { context, page, response };
+  // Single-Han entries hydrate synchronously from SSR bootstrap JSON, so
+  // `.result` can appear before `useStrokeAvailability`'s HEAD probe settles
+  // and flips missing-stroke buttons to `aria-disabled="true"`. Subscribe
+  // before navigation so both `initial` and `stroke-animation-open` observe
+  // the settled button state rather than racing the probe.
+  const singleHanMatch = /^\/[':~]?(\p{Script=Han})$/u.exec(route);
+  const strokeProbeHex = singleHanMatch?.[1]?.codePointAt(0)?.toString(16) ?? null;
+  const strokeProbe = strokeProbeHex ? watchStrokeProbe(page, strokeProbeHex) : null;
+  try {
+    const response = await page.goto(BASE_URL + encodeURI(route), {
+      waitUntil: "domcontentloaded",
+      timeout: 20000,
+    });
+    await page.locator(READY_SELECTOR).first().waitFor({ state: "visible", timeout: 15000 });
+    await setTheme(page, theme);
+    if (strokeProbe && response?.ok()) {
+      const probeOk = await strokeProbe.promise;
+      if (probeOk === false && (await page.locator("a.iconic-circle.stroke").count()) > 0) {
+        await page
+          .locator('a.iconic-circle.stroke[aria-disabled="true"]')
+          .first()
+          .waitFor({ state: "attached", timeout: 5000 });
+      }
+    }
+    return { context, page, response };
+  } catch (err) {
+    await context.close();
+    throw err;
+  } finally {
+    strokeProbe?.dispose();
+  }
 }
 
 function selectorSignature(text) {
