@@ -115,7 +115,7 @@ const SHELL_HTML = `<!doctype html><html><head>
   <meta name="twitter:image" content="old" />
   <meta name="twitter:site" content="old" />
   <meta name="twitter:creator" content="old" />
-</head><body></body></html>`;
+</head><body><div id="root"></div></body></html>`;
 
 // 萌 → charCode 0x840C → 33804 % 1024 = 12 → pack path pack/12.txt
 // (bucketPath template is `p${lang}ck/${bucket}.txt` → "pack" for lang=a).
@@ -509,6 +509,60 @@ describe("dispatch — HTML shell metadata injection with dictionary lookup", ()
     // built from the definitions via buildDefinitionDescription.
     expect(body).toMatch(/name="description" content="[^"]*植物發芽/);
     expect(body).toMatch(/property="og:description" content="[^"]*植物發芽/);
+    expect(body).toContain('<link rel="canonical" href="https://www.moedict.tw/%E8%90%8C"');
+    expect(body).toMatch(/<main [^>]*data-entry-ssr[^>]*>[\s\S]*植物發芽/);
+  });
+
+  it("keeps pack markup out of executable HTML and renders real links", async () => {
+    const rawType = "名</script><script>globalThis.unexpected = true</script>";
+    const env = makeEnv({
+      SITE_ASSETS: shellFetcher() as unknown as AnyEnv["SITE_ASSETS"],
+      DICTIONARY: makeBucket({
+        "pack/12.txt": {
+          body: JSON.stringify({
+            "%u840C": {
+              t: "萌",
+              h: [{ b: "ㄇㄥˊ", d: [{ type: rawType, f: "發芽$&，見`萌芽~。" }] }],
+            },
+          }),
+        },
+      }),
+    });
+    const html = await (await dispatch(req("/萌"), env)).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    expect(doc.querySelector("main li a")?.getAttribute("href")).toBe("/%E8%90%8C%E8%8A%BD");
+    expect(doc.querySelector("main li")?.textContent).toBe("名 發芽$&，見萌芽。");
+    const scripts = doc.querySelectorAll("script");
+    expect(scripts).toHaveLength(1);
+    expect(JSON.parse(scripts[0]?.textContent ?? "").entry.heteronyms[0].definitions[0].type).toBe(
+      rawType,
+    );
+  });
+
+  it("does not cache or mislabel a transient pack error as a missing entry", async () => {
+    const env = makeEnv({
+      SITE_ASSETS: shellFetcher() as unknown as AnyEnv["SITE_ASSETS"],
+      DICTIONARY: makeBucket({ "pack/12.txt": { body: "{invalid json" } }),
+    });
+    const res = await dispatch(req("/萌"), env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("X-Robots-Tag")).toBeNull();
+    expect(await res.text()).not.toMatch(/data-entry-ssr|rel="canonical"/);
+  });
+
+  it("does not validate dictionary HTML against the R2 shell's ETag", async () => {
+    const env = makeEnv({
+      CF_VERSION_METADATA: { id: "v1", tag: "release", timestamp: "2026-12-20" },
+      DICTIONARY: makeBucket({
+        "pack/12.txt": { body: JSON.stringify(DICT_ENTRY_FOR_MENG) },
+      }),
+      ASSETS: makeBucket({ "releases/release/index.html": { body: SHELL_HTML } }),
+    });
+    const res = await dispatch(req("/萌", { headers: { "If-None-Match": '"etag-stub"' } }), env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("etag")).toBeNull();
+    expect(await res.text()).toContain("data-entry-ssr");
   });
 
   // R4: with an empty DICTIONARY the probe finds no headword, so these bare
@@ -521,7 +575,9 @@ describe("dispatch — HTML shell metadata injection with dictionary lookup", ()
     const res = await dispatch(req("/%27%E9%A3%9F"), env);
     expect(res.status).toBe(404);
     expect(res.headers.get("content-type")).toContain("text/html");
-    expect(await res.text()).toContain("<html");
+    const html = await res.text();
+    expect(html).toContain('<meta name="robots" content="noindex"');
+    expect(html).not.toMatch(/data-entry-ssr|rel="canonical"/);
   });
 
   it("HEAD on a missed entry path returns the 404 headers without a body", async () => {
@@ -534,6 +590,19 @@ describe("dispatch — HTML shell metadata injection with dictionary lookup", ()
     expect(res.status).toBe(404);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("content-type")).toContain("text/html");
+    expect(res.body).toBeNull();
+  });
+
+  it("HEAD on a known entry returns 200 without a body or shell validators", async () => {
+    const env = makeEnv({
+      SITE_ASSETS: shellFetcher() as unknown as AnyEnv["SITE_ASSETS"],
+      DICTIONARY: makeBucket({
+        "pack/12.txt": { body: JSON.stringify(DICT_ENTRY_FOR_MENG) },
+      }),
+    });
+    const res = await dispatch(req("/萌", { method: "HEAD" }), env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("etag")).toBeNull();
     expect(res.body).toBeNull();
   });
 

@@ -1,6 +1,8 @@
 import {
   classifyRoute,
   buildDictionaryPathname,
+  buildDefinitionDescription,
+  type DictionaryEntryLike,
   type DictionaryLang,
 } from "../utils/dictionary-route";
 
@@ -32,7 +34,7 @@ const ABOUT_DESCRIPTION =
 
 const PRIVACY_DESCRIPTION = "萌典不蒐集任何個人資料，也不會以任何方式使用您的資料。";
 
-const SITE_ORIGIN = "https://www.moedict.tw";
+export const SITE_ORIGIN = "https://www.moedict.tw";
 const DEFAULT_IMAGE = `${SITE_ORIGIN}/assets/images/icon.png`;
 const DEFAULT_IMAGE_TYPE = "image/png";
 const DEFAULT_IMAGE_WIDTH = "375";
@@ -134,6 +136,18 @@ export function getDictionaryHead(word: string, lang: DictionaryLang, pathname?:
   const title = normalizedWord ? `${normalizedWord} - ${brand}` : brand;
   const headPath = pathname ?? buildDictionaryPath(normalizedWord, lang);
   return createHead(title, getLangDescription(lang), headPath, normalizedWord || "萌");
+}
+
+export function addDefinitionDescription(head: PageHead, entry: DictionaryEntryLike | null): void {
+  const description = buildDefinitionDescription(entry);
+  if (description) {
+    head.description = description;
+    head.ogDescription = description;
+  }
+}
+
+export function dictionaryCanonicalUrl(lang: DictionaryLang, word: string): string {
+  return `${SITE_ORIGIN}${buildDictionaryPathname(lang, word)}`;
 }
 
 function getGroupHead(category: string, lang: DictionaryLang, pathname: string): PageHead {

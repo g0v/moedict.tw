@@ -3,6 +3,7 @@ import { readR2JsonCached } from "./r2-json-cache";
 import { dedupeHeteronyms } from "../utils/heteronym-dedup";
 import { sanitizeDictionaryHtml } from "../utils/sanitize-dictionary-html";
 import {
+  DICTIONARY_HEADWORD_HEADER,
   stripLangPrefix,
   tryDecodeURIComponent,
   type DictionaryLang,
@@ -35,7 +36,7 @@ interface DictionaryEntry {
   h?: Array<{ b?: string; d?: Array<{ f?: string; l?: string }> }>;
 }
 
-interface DictionaryAPIResponse {
+export interface DictionaryAPIResponse {
   [key: string]: unknown;
   xrefs?: Array<{ lang: DictionaryLang; words: string[] }>;
   xrefsByHeteronym?: Array<{ lang: DictionaryLang; byId: Record<string, string[]> }>;
@@ -116,8 +117,8 @@ export async function handleDictionaryAPI(
       return await handleListLookup(request, cleanText, lang, env);
     }
 
-    const processedEntry = await lookupDictionaryEntry(cleanText, lang, env);
-    if (!processedEntry) {
+    const result = await resolveDictionaryEntry(cleanText, lang, env);
+    if (result.kind !== "hit") {
       const terms = await performFuzzySearch(cleanText);
       const status = 404;
       if (terms.length === 0) {
@@ -131,7 +132,9 @@ export async function handleDictionaryAPI(
       return jsonResponse(request, { terms }, status);
     }
 
-    return jsonResponse(request, processedEntry, 200);
+    const response = jsonResponse(request, result.entry, 200);
+    response.headers.set(DICTIONARY_HEADWORD_HEADER, encodeURIComponent(result.resolvedText));
+    return response;
   } catch (error) {
     const errorResponse: ErrorResponse = {
       error: "Internal Server Error",
@@ -438,26 +441,37 @@ async function readBucketShard(
  * majority of queries and only activates for the narrow class of
  * compatibility characters.
  */
+async function resolveBucketEntry(
+  text: string,
+  lang: DictionaryLang,
+  env: DictionaryEnv,
+): Promise<
+  { kind: "hit"; data: DictionaryEntry; resolvedText: string } | { kind: "miss" | "unavailable" }
+> {
+  const primary = await readBucketShard(text, lang, env);
+  if (primary.kind === "hit") {
+    return { ...primary, resolvedText: text };
+  }
+
+  const normalized = text.normalize("NFKC");
+  if (normalized === text) return primary;
+
+  const fallback = await readBucketShard(normalized, lang, env);
+  if (fallback.kind === "hit") {
+    return { ...fallback, resolvedText: normalized };
+  }
+  return primary.kind === "unavailable" ? primary : fallback;
+}
+
 async function fillBucketWithCompatibilityFallback(
   text: string,
   lang: DictionaryLang,
   env: DictionaryEnv,
 ): Promise<{ data: DictionaryEntry | null; err: boolean; resolvedText: string }> {
-  const primary = await readBucketShard(text, lang, env);
-  if (primary.kind === "hit") {
-    return { data: primary.data, err: false, resolvedText: text };
-  }
-
-  const normalized = text.normalize("NFKC");
-  if (normalized === text) {
-    return { data: null, err: true, resolvedText: text };
-  }
-
-  const fallback = await readBucketShard(normalized, lang, env);
-  if (fallback.kind !== "hit") {
-    return { data: null, err: true, resolvedText: text };
-  }
-  return { data: fallback.data, err: false, resolvedText: normalized };
+  const result = await resolveBucketEntry(text, lang, env);
+  return result.kind === "hit"
+    ? { data: result.data, err: false, resolvedText: result.resolvedText }
+    : { data: null, err: true, resolvedText: text };
 }
 
 /**
@@ -469,26 +483,15 @@ async function fillBucketWithCompatibilityFallback(
  *   null   — the data layer could not answer (read/parse failure); callers
  *            MUST fail open instead of treating this as "not found"
  *
- * Mirrors fillBucketWithCompatibilityFallback's resolution order without its
- * cross-reference fan-out, so the Worker can decide an HTML route's HTTP
- * status from the same memoized shard reads injectHeadMetadata performs.
+ * HEAD requests do not need the processed entry or its cross-references.
  */
 export async function probeDictionaryEntry(
   text: string,
   lang: DictionaryLang,
   env: DictionaryEnv,
 ): Promise<boolean | null> {
-  const primary = await readBucketShard(text, lang, env);
-  if (primary.kind === "hit") return true;
-  if (primary.kind === "unavailable") return null;
-
-  const normalized = text.normalize("NFKC");
-  if (normalized === text) return false;
-
-  const fallback = await readBucketShard(normalized, lang, env);
-  if (fallback.kind === "hit") return true;
-  if (fallback.kind === "unavailable") return null;
-  return false;
+  const result = await resolveBucketEntry(text, lang, env);
+  return result.kind === "unavailable" ? null : result.kind === "hit";
 }
 
 async function handleRadicalLookup(
@@ -547,21 +550,25 @@ export async function lookupDictionaryEntry(
   if (text.startsWith("@") || text.startsWith("=")) {
     return null;
   }
+  const result = await resolveDictionaryEntry(text, lang, env);
+  return result.kind === "hit" ? result.entry : null;
+}
 
-  const bucketResult = await fillBucketWithCompatibilityFallback(text, lang, env);
-  if (bucketResult.err || !bucketResult.data) {
-    return null;
-  }
-
-  const entry = bucketResult.data;
-  const processedEntry = processDictionaryEntry(entry, lang);
-  processedEntry.xrefs = await getCrossReferences(bucketResult.resolvedText, lang, env);
-  processedEntry.xrefsByHeteronym = await getCrossReferencesById(
-    bucketResult.resolvedText,
-    lang,
-    env,
-  );
-  return processedEntry;
+export async function resolveDictionaryEntry(
+  text: string,
+  lang: DictionaryLang,
+  env: DictionaryEnv,
+): Promise<
+  | { kind: "hit"; entry: DictionaryAPIResponse; resolvedText: string }
+  | { kind: "miss" | "unavailable" }
+> {
+  const result = await resolveBucketEntry(text, lang, env);
+  if (result.kind !== "hit") return result;
+  const { data, resolvedText } = result;
+  const entry = processDictionaryEntry(data, lang);
+  entry.xrefs = await getCrossReferences(resolvedText, lang, env);
+  entry.xrefsByHeteronym = await getCrossReferencesById(resolvedText, lang, env);
+  return { kind: "hit", entry, resolvedText };
 }
 
 function processDictionaryEntry(

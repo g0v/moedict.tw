@@ -8,7 +8,7 @@ import {
   type MouseEvent,
   type TouchEvent as ReactTouchEvent,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useRadicalTooltip } from "../hooks/useRadicalTooltip";
 import { useStrokeAvailability } from "../hooks/useStrokeAvailability";
 import { cleanTextForTTS, speakText } from "../utils/tts-utils";
@@ -30,7 +30,15 @@ import { fetchDictionaryEntry, readCachedDictionaryEntry } from "../utils/dictio
 import { writeTextToClipboard } from "../utils/clipboard";
 import { setCurrentXrefs } from "../utils/xref-switch-utils";
 import { StrokeAnimation } from "../components/StrokeAnimation";
-import { applyHeadToDocument, clearMissRobotsMeta, getDictionaryHead } from "../ssr/head";
+import {
+  addDefinitionDescription,
+  applyHeadToDocument,
+  clearMissRobotsMeta,
+  dictionaryCanonicalUrl,
+  getDictionaryHead,
+} from "../ssr/head";
+import { applyDictionaryCanonical } from "../ssr/canonical-document";
+import { classifyRoute } from "../utils/dictionary-route";
 import { CharacterImageView } from "../components/CharacterImageView";
 import { SvgIcon } from "../components/SvgIcon";
 import { TitlePronunciation } from "../components/TitlePronunciation";
@@ -621,15 +629,19 @@ function serializeDefinitionText(container: HTMLElement): string {
 
 export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPageProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const touchAnchorStartAtRef = useRef<number | null>(null);
   const suppressAnchorClickUntilRef = useRef(0);
   const queryWord = useMemo(() => (word ?? "").trim(), [word]);
   const langTokenPrefix = getLangTokenPrefix(lang);
-  const [state, setState] = useState<DictionaryState>({
-    loading: false,
-    entry: null,
-    terms: [],
-    error: null,
+  const [state, setState] = useState<DictionaryState>(() => {
+    const cached = readCachedDictionaryEntry(queryWord, lang);
+    return {
+      loading: false,
+      entry: cached?.ok ? (cached.data as DictionaryAPIResponse) : null,
+      terms: [],
+      error: null,
+    };
   });
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<{ ok: boolean } | null>(null);
@@ -724,14 +736,22 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
     };
   }, [lang]);
 
-  const hasEntry = state.entry != null;
   useEffect(() => {
-    const titleWord = state.entry?.title || queryWord;
-    applyHeadToDocument(getDictionaryHead(titleWord, lang));
+    const cached = readCachedDictionaryEntry(queryWord, lang);
+    const entry = cached?.ok ? (cached.data as DictionaryAPIResponse) : null;
+    const head = getDictionaryHead(entry?.title || queryWord, lang, pathname);
+    addDefinitionDescription(head, entry);
+    applyHeadToDocument(head);
+    const route = classifyRoute(pathname);
+    applyDictionaryCanonical(
+      entry && route.kind === "entry"
+        ? dictionaryCanonicalUrl(lang, cached?.resolvedText ?? route.text)
+        : null,
+    );
     // A resolved entry is not an R4 miss: drop the miss shell's noindex, which
     // otherwise survives client-side navigation from a miss page.
-    if (hasEntry) clearMissRobotsMeta();
-  }, [state.entry?.title, queryWord, lang, hasEntry]);
+    if (entry) clearMissRobotsMeta();
+  }, [state.entry, queryWord, lang, pathname]);
 
   useRadicalTooltip();
 

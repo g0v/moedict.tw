@@ -222,7 +222,8 @@ export async function renderHtmlShellWithFallback<E extends FallbackEnv>(
   request: Request,
   env: E,
   pathname: string,
-  injectHead: (html: string, pathname: string, env: E) => Promise<string>,
+  injectHead: (html: string, pathname: string, env: E) => string | Promise<string>,
+  useShellValidators = true,
 ): Promise<Response> {
   const meta = env.CF_VERSION_METADATA;
   const tag = getReleaseTag(meta);
@@ -257,6 +258,10 @@ export async function renderHtmlShellWithFallback<E extends FallbackEnv>(
           headers.set("Cache-Control", CACHE_CONTROL.htmlShell);
           headers.set("X-Moedict-Shell-Source", "site-assets");
           headers.delete("content-length");
+          if (!useShellValidators) {
+            headers.delete("etag");
+            headers.delete("last-modified");
+          }
           for (const [k, v] of Object.entries(getVersionHeaders(meta))) {
             headers.set(k, v);
           }
@@ -270,6 +275,10 @@ export async function renderHtmlShellWithFallback<E extends FallbackEnv>(
         headers.set("Cache-Control", CACHE_CONTROL.htmlShell);
         headers.set("X-Moedict-Shell-Source", "site-assets");
         headers.delete("content-length");
+        if (!useShellValidators) {
+          headers.delete("etag");
+          headers.delete("last-modified");
+        }
         for (const [k, v] of Object.entries(getVersionHeaders(meta))) {
           headers.set(k, v);
         }
@@ -303,14 +312,15 @@ export async function renderHtmlShellWithFallback<E extends FallbackEnv>(
       r2Object.writeHttpMetadata(headers);
       headers.set("Content-Type", "text/html; charset=utf-8");
       headers.set("Cache-Control", CACHE_CONTROL.htmlShell);
-      headers.set("etag", r2Object.httpEtag);
+      if (useShellValidators) headers.set("etag", r2Object.httpEtag);
+      else headers.delete("last-modified");
       headers.set("X-Moedict-Shell-Source", "r2-release");
       for (const [k, v] of Object.entries(getVersionHeaders(meta))) {
         headers.set(k, v);
       }
 
       // ETag / If-None-Match → 304 BEFORE text()/injectHead (avoid unnecessary work)
-      if (request.headers.get("If-None-Match") === r2Object.httpEtag) {
+      if (useShellValidators && request.headers.get("If-None-Match") === r2Object.httpEtag) {
         console.log(
           JSON.stringify({
             event: "shell-miss",

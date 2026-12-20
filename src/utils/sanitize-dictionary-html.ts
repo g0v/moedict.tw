@@ -1,4 +1,5 @@
 import { parseDocument } from "htmlparser2";
+import { buildDictionaryPathname, stripLangPrefix } from "./dictionary-route";
 
 // The corpus uses these elements for definitions, cross-references, ruby, and
 // pronunciation. Rebuild the output from parsed nodes so unknown markup and
@@ -98,15 +99,18 @@ function isSameOriginHref(href: string): boolean {
   }
 }
 
-function renderNode(node: HtmlNode, lookupOnly: boolean, depth: number): string {
+type HtmlMode = boolean | "crawlable";
+
+function renderNode(node: HtmlNode, mode: HtmlMode, depth: number): string {
   if (node.type === "text") return escapeHtml(node.data || "");
   if (depth >= 50 || !node.name) return "";
 
   const tag = node.name.toLowerCase();
   if (BLOCKED_SUBTREES.has(tag)) return "";
   const children = (node.children || [])
-    .map((child) => renderNode(child, lookupOnly, depth + 1))
+    .map((child) => renderNode(child, mode, depth + 1))
     .join("");
+  const lookupOnly = mode === true;
   if (!ALLOWED_TAGS.has(tag) || (lookupOnly && tag !== "a")) return children;
 
   const attributes = node.attribs || {};
@@ -132,13 +136,20 @@ function renderNode(node: HtmlNode, lookupOnly: boolean, depth: number): string 
       renderedAttributes.push('style="text-indent:-9999px;color:transparent"');
       continue;
     }
-    renderedAttributes.push(`${name}="${escapeHtml(value)}"`);
+    if (mode === "crawlable" && name === "href" && value.startsWith("./#")) {
+      const { lang, rest } = stripLangPrefix(value.slice(3));
+      // The API's autolinker emits the original term, not an encoded URL.
+      if (rest)
+        renderedAttributes.push(`href="${escapeHtml(buildDictionaryPathname(lang, rest))}"`);
+    } else {
+      renderedAttributes.push(`${name}="${escapeHtml(value)}"`);
+    }
   }
   const openTag = `<${tag}${renderedAttributes.length ? ` ${renderedAttributes.join(" ")}` : ""}`;
   return VOID_TAGS.has(tag) ? `${openTag}>` : `${openTag}>${children}</${tag}>`;
 }
 
-export function sanitizeDictionaryHtml(html: string, lookupOnly = false): string {
+export function sanitizeDictionaryHtml(html: string, mode: HtmlMode = false): string {
   const document = parseDocument(String(html), { decodeEntities: true });
-  return document.children.map((node) => renderNode(node as HtmlNode, lookupOnly, 0)).join("");
+  return document.children.map((node) => renderNode(node as HtmlNode, mode, 0)).join("");
 }

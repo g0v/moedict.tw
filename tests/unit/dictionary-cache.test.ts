@@ -50,6 +50,64 @@ describe("readCachedDictionaryEntry", () => {
   });
 });
 
+describe("server-rendered dictionary bootstrap", () => {
+  const entry = { title: "广", heteronyms: [{ definitions: [{ def: "二一四部首之一。" }] }] };
+  const bootstrap = { text: "⼴", lang: "a", resolvedText: "广", entry };
+
+  it("reuses the matching entry on a definition permalink without requesting the API", async () => {
+    const { seedDictionaryEntry, fetchDictionaryEntry } = await importFresh();
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy;
+
+    expect(seedDictionaryEntry("/%E2%BC%B4/1", JSON.stringify(bootstrap))).toBe(true);
+    expect(await fetchDictionaryEntry("⼴", "a")).toEqual({
+      ok: true,
+      status: 200,
+      resolvedText: "广",
+      data: entry,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/", JSON.stringify(bootstrap)],
+    ["/'", JSON.stringify(bootstrap)],
+    ["/⼴", "{"],
+    ["/⼴", "null"],
+    ["/⼴", "42"],
+    ["/⼴", "{}"],
+    ["/⼴", JSON.stringify({ ...bootstrap, lang: undefined })],
+    ["/'⼴", JSON.stringify(bootstrap)],
+    ["/⼴", JSON.stringify({ ...bootstrap, text: undefined })],
+    ["/广", JSON.stringify(bootstrap)],
+    ["/⼴", JSON.stringify({ ...bootstrap, resolvedText: undefined })],
+    ["/⼴", JSON.stringify({ ...bootstrap, resolvedText: 1 })],
+    ["/⼴", JSON.stringify({ ...bootstrap, entry: null })],
+    ["/⼴", JSON.stringify({ ...bootstrap, entry: "nomatch" })],
+    ["/⼴", JSON.stringify({ ...bootstrap, entry: [] })],
+  ])("does not seed the cache for %s with invalid or mismatched input (%s)", async (path, json) => {
+    const { readCachedDictionaryEntry, seedDictionaryEntry } = await importFresh();
+    expect(seedDictionaryEntry(path, json)).toBe(false);
+    expect(readCachedDictionaryEntry("⼴", "a")).toBeNull();
+  });
+});
+
+it("keeps the Worker-resolved entry key from an in-app JSON lookup", async () => {
+  const { fetchDictionaryEntry } = await importFresh();
+  globalThis.fetch = vi.fn(async () =>
+    Response.json(
+      { title: "广" },
+      {
+        headers: { "X-Moedict-Headword": "%E5%B9%BF" },
+      },
+    ),
+  );
+  expect(await fetchDictionaryEntry("⼴", "a")).toMatchObject({
+    resolvedText: "广",
+    data: { title: "广" },
+  });
+});
+
 describe("fetchDictionaryEntry — lang prefixes", () => {
   it.each([
     ["a", "萌", "/api/%E8%90%8C.json"],

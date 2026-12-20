@@ -369,9 +369,14 @@ test.describe("phrase card contrast: Taiwanese example cards in dark mode", () =
       await route.fulfill({ json });
     });
 
-    const response = await page.goto(TAIWAN_PATH);
-    expect(response?.status()).toBe(200);
+    // Enter 食 via SPA navigation so this test exercises the intercepted JSON,
+    // not the unmodified server-rendered first entry.
+    await page.goto("/'%E4%B8%80"); // 一
     await waitForAppReady(page, "dictionary");
+    await page.locator("#query").fill("食");
+    await page.locator("#query").press("Enter");
+    await expect(page).toHaveURL(/\/'%E9%A3%9F$/);
+    await expect(page.locator(".example a.mark").first()).toBeVisible();
 
     const hasLangT = await page.evaluate(() => document.body.classList.contains("lang-t"));
     expect(hasLangT).toBe(true);

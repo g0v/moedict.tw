@@ -474,6 +474,7 @@ describe("dispatch — /robots.txt", () => {
     expect(body).toContain("Disallow: /*.json$");
     expect(body).toContain("Disallow: /*.png$");
     expect(body).toContain("Allow: /");
+    expect(body).toMatch(/^Sitemap: https:\/\/www\.moedict\.tw\/sitemap\.xml$/m);
     expect(res.headers.get("cache-control")).toContain("max-age=3600");
   });
 

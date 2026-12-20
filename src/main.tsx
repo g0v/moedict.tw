@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
 import { applyHeadByPath } from "./ssr/head";
+import { seedDictionaryEntry } from "./utils/dictionary-cache";
 import { applyLegacyHashRewrite } from "./utils/legacy-hash-shim";
 import { applyTheme, readThemePref } from "./utils/theme-utils";
 
@@ -80,7 +81,10 @@ applyPlatformClasses();
 applyLegacyHashRewrite();
 fixInitialURL();
 setupHistoryInterceptor();
-applyHeadByPath(window.location.pathname);
+const bootstrap = document.getElementById("dictionary-bootstrap")?.textContent;
+if (!bootstrap || !seedDictionaryEntry(window.location.pathname, bootstrap)) {
+  applyHeadByPath(window.location.pathname);
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
