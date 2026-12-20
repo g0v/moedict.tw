@@ -21,6 +21,21 @@ describe("CharacterImage phonetic caption rendering", () => {
   });
 });
 
+describe("CharacterImage local Emoji preview", () => {
+  it.each([
+    ["😇", "/%F0%9F%98%87.png?emoji=1"],
+    ["👩‍💻", `/${encodeURIComponent("👩‍💻")}.png?emoji=1`],
+    ["萌😇", `https://www.moedict.tw/${encodeURIComponent("萌😇")}.png?emoji=1`],
+  ])("uses the appropriate dev image origin for %s", (word, src) => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <CharacterImageView lang="a" langTokenPrefix="" queryWord={word} terms={[]} />
+      </MemoryRouter>,
+    );
+    expect(html).toContain(`src="${src}"`);
+  });
+});
+
 describe("CharacterImage share permalink", () => {
   let container: HTMLDivElement;
   let root: Root;

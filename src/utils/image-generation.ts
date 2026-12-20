@@ -1,4 +1,4 @@
-import { Resvg, type ResvgRenderOptions } from "@cf-wasm/resvg";
+import type { ResvgRenderOptions } from "@cf-wasm/resvg";
 import { CACHE_CONTROL } from "../api/cache";
 import { serveAssetWithFallback, type FallbackEnv } from "../api/release-fallback";
 import { stripLangPrefix, tryDecodeURIComponent, type DictionaryLang } from "./dictionary-route";
@@ -228,7 +228,13 @@ export function getCORSHeaders(): Record<string, string> {
  * 對應原本的 @get '/:text.png' 路由
  * 使用 R2 中的字體 SVG 檔案 + resvg 生成 PNG 圖片
  */
-export async function handleImageGeneration(url: URL, env: Env): Promise<Response> {
+type PngRenderer = (svg: string, options?: ResvgRenderOptions) => Uint8Array | Promise<Uint8Array>;
+
+export async function handleImageGeneration(
+  url: URL,
+  env: Env,
+  renderPng: PngRenderer,
+): Promise<Response> {
   const { cleanText } = parseTextFromUrl(url.pathname);
   const fontParam = url.searchParams.get("font") || "kai";
   // romanize=1&lang=<a|t|h|c>：字圖下方加註整詞羅馬拼音（RESCOPE #169）。lang
@@ -346,10 +352,7 @@ export async function handleImageGeneration(url: URL, env: Env): Promise<Respons
       resvgOptions.font = { fontBuffers };
     }
 
-    // 使用 resvg 將 SVG 轉換為 PNG
-    const resvg = new Resvg(svg, resvgOptions);
-    const pngData = resvg.render();
-    const pngBuffer = pngData.asPng();
+    const pngBuffer = await renderPng(svg, resvgOptions);
 
     return new Response(Uint8Array.from(pngBuffer), {
       headers: {
@@ -367,9 +370,7 @@ export async function handleImageGeneration(url: URL, env: Env): Promise<Respons
 
     // 嘗試將錯誤 SVG 也轉換為 PNG
     try {
-      const resvg = new Resvg(errorSVG);
-      const pngData = resvg.render();
-      const pngBuffer = pngData.asPng();
+      const pngBuffer = await renderPng(errorSVG);
 
       return new Response(Uint8Array.from(pngBuffer), {
         status: 500,

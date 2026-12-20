@@ -77,6 +77,7 @@ vp run typecheck        # tsc -b --noEmit，專案參照的正式檢查
 
 - **預設**：`localDataAssetsPlugin()` 先於 `server.proxy`。`serveLocalDictionaryApi` 用本機檔案重用 `handleDictionaryAPI`、`handleListAPI`，
   詞條、清單、部首、分類、index、search-index、xref 直接反映本機資料（`no-store`）。缺檔就 `next()`。
+  純 Emoji 的 `.png` 也由本機 middleware 用隨專案附的單色字型與同一套字圖渲染流程產生；dev 字圖頁使用同源 PNG。
   `public/` 已有的檔案優先；其餘如 `/api/config`、CNS、oEmbed、舊 CSS 由 `VITE_DEV_API_ORIGIN`
   （預設 `https://www.moedict.tw`）承接。JSON／CSS 收到 HTML 時先查 middleware 順序與 proxy，可能落到 SPA fallback。
   要載入遠端字型用 5173、3000 或 8787 埠（`commands/r2-assets-cors.json`）。

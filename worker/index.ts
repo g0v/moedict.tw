@@ -17,6 +17,7 @@ import {
   SITE_ORIGIN,
 } from "../src/ssr/head";
 import { renderEntry } from "../src/ssr/entry";
+import { Resvg } from "@cf-wasm/resvg";
 import { handleImageGeneration, loadEmojiFontBuffer } from "../src/utils/image-generation";
 import { EMOJI_GLYPH_VERSION, hasEmojiGlyph } from "../src/utils/emoji-glyph";
 import { CACHE_CONTROL, handleCachePurge } from "../src/api/cache";
@@ -711,12 +712,16 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
 
   const isPngRequest = url.pathname.endsWith(".png");
   if (isPngRequest) {
-    return await handleImageGeneration(url, {
-      FONTS: env.FONTS,
-      ASSETS: getAssetsBucket(env) ?? undefined,
-      DICTIONARY: env.DICTIONARY,
-      loadEmojiFont: () => loadEmojiFontBuffer(env, url.origin),
-    });
+    return await handleImageGeneration(
+      url,
+      {
+        FONTS: env.FONTS,
+        ASSETS: getAssetsBucket(env) ?? undefined,
+        DICTIONARY: env.DICTIONARY,
+        loadEmojiFont: () => loadEmojiFontBuffer(env, url.origin),
+      },
+      (svg, options) => new Resvg(svg, options).render().asPng(),
+    );
   }
 
   return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
