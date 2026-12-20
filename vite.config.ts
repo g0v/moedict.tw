@@ -13,7 +13,7 @@ import { STROKE_JSON_BASE_URL } from "./src/utils/media-cdn";
 import { handleDictionaryAPI } from "./src/api/handleDictionaryAPI";
 import { handleListAPI, isListPath } from "./src/api/handleListAPI";
 import { isEmojiOnlyGlyphCard } from "./src/utils/emoji-glyph";
-import { handleImageGeneration } from "./src/utils/image-generation";
+import { EMOJI_FONT_FILES, handleImageGeneration } from "./src/utils/image-generation";
 
 interface LocalStaticMount {
   prefix: string;
@@ -306,8 +306,10 @@ async function serveLocalEmojiPng(
     {
       FONTS: { get: async () => null },
       DICTIONARY: localDictionaryEnv.DICTIONARY,
-      loadEmojiFont: () =>
-        fs.promises.readFile(path.join(publicDir, "fonts/NotoEmoji.ttf")).catch(() => null),
+      loadEmojiFont: (font) =>
+        fs.promises
+          .readFile(path.join(publicDir, "fonts", EMOJI_FONT_FILES[font]))
+          .catch(() => null),
     },
     async (svg, options) => {
       // Plain Vite runs outside Workerd, which uses a different WASM entry point.

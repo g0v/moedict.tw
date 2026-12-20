@@ -33,6 +33,8 @@
 - 字圖 Emoji 使用未修改的單色 `public/fonts/NotoEmoji.ttf`（**SIL OFL 1.1**，
   同目錄附 `NotoEmoji.OFL.txt`；來源為 `google/fonts@b979dba` 的 `ofl/notoemoji/NotoEmoji[wght].ttf`）。
   字型隨 `SITE_ASSETS` 與版本化 R2 fallback 發版，不需另上傳字型桶。
+  `🫩`（U+1FAE9）另外使用 GNU Unifont Upper 17.0.03 的單字子集
+  `public/fonts/UnifontUpper-1FAE9.otf`；同目錄的 `UnifontUpper-1FAE9.OFL.txt` 記錄 SIL OFL 1.1、來源與分割方式。
 
 ## 專案定位
 

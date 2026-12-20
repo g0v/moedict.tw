@@ -9,6 +9,7 @@ import {
   GlyphImage,
   renderFormattedPhonetics,
 } from "../../src/components/CharacterImageView";
+import { EMOJI_GLYPH_VERSION } from "../../src/utils/emoji-glyph";
 
 describe("CharacterImage phonetic caption rendering", () => {
   it("renders hostile formatter input as literal text without markup", () => {
@@ -23,9 +24,11 @@ describe("CharacterImage phonetic caption rendering", () => {
 
 describe("CharacterImage local Emoji preview", () => {
   it.each([
-    ["😇", "/%F0%9F%98%87.png?emoji=1"],
-    ["👩‍💻", `/${encodeURIComponent("👩‍💻")}.png?emoji=1`],
-    ["萌😇", `https://www.moedict.tw/${encodeURIComponent("萌😇")}.png?emoji=1`],
+    ["😇", `/%F0%9F%98%87.png?emoji=${EMOJI_GLYPH_VERSION}`],
+    ["👩‍💻", `/${encodeURIComponent("👩‍💻")}.png?emoji=${EMOJI_GLYPH_VERSION}`],
+    ["👁", `/${encodeURIComponent("👁")}.png?emoji=${EMOJI_GLYPH_VERSION}`],
+    ["眼👁", `https://www.moedict.tw/${encodeURIComponent("眼👁")}.png?emoji=${EMOJI_GLYPH_VERSION}`],
+    ["👁\uFE0E", `https://www.moedict.tw/${encodeURIComponent("👁\uFE0E")}.png`],
   ])("uses the appropriate dev image origin for %s", (word, src) => {
     const html = renderToStaticMarkup(
       <MemoryRouter>

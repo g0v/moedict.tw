@@ -22,6 +22,7 @@ import {
   loadTwKaiShardBuffer,
 } from "../../src/utils/image-generation";
 import { isTauhuOoCodepoint } from "../../src/utils/tauhu-oo-ranges";
+import { hasEmojiGlyph } from "../../src/utils/emoji-glyph";
 
 interface FakeFontsEnv {
   FONTS: { get(key: string): Promise<{ size: number; text(): Promise<string> } | null> };
@@ -184,10 +185,17 @@ describe("getTwKaiShardKey", () => {
 });
 
 describe("generateTextSVGWithR2Fonts", () => {
-  it.each(["😀", "👩‍💻"])("draws %s inside the nine-grid with real WASM", async (emoji) => {
+  it.each([
+    ["😀", "NotoEmoji.ttf"],
+    ["👩‍💻", "NotoEmoji.ttf"],
+    ["👁", "NotoEmoji.ttf"],
+    ["🌡", "NotoEmoji.ttf"],
+    ["✈", "NotoEmoji.ttf"],
+    ["🫩", "UnifontUpper-1FAE9.otf"],
+  ])("draws %s inside the nine-grid with real WASM", async (emoji, file) => {
     await ensureResvgWasm();
     const font = new Uint8Array(
-      fs.readFileSync(path.resolve(__dirname, "../../public/fonts/NotoEmoji.ttf")),
+      fs.readFileSync(path.resolve(__dirname, "../../public/fonts", file)),
     );
     const { svg } = await generateTextSVGWithR2Fonts(emoji, "kai", makeFontsEnv({}));
     const renderer = new ResvgWasm(svg, { font: { fontBuffers: [font] } });
@@ -212,6 +220,13 @@ describe("generateTextSVGWithR2Fonts", () => {
       renderer.free();
     }
   });
+
+  it.each(["👁\uFE0E", "🌡\uFE0E", "✈\uFE0E", "1", "#", "©", "™", "♥"])(
+    "keeps %s on the text font path",
+    (text) => {
+      expect(hasEmojiGlyph(text)).toBe(false);
+    },
+  );
 
   it("keeps a joined emoji together in one nine-grid cell without an SVG lookup", async () => {
     const get = vi.fn(async () => null);

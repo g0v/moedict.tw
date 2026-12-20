@@ -53,7 +53,7 @@ interface Env {
   /** R2-backed static asset bucket；用來讀取 Tauhu Oo 補完字型（見 loadFallbackFontBuffer）、
    *  以及 romanize=1 caption 用的 Fira Sans OT 字型（見 loadCaptionFontBuffer）。 */
   ASSETS?: AssetBucket;
-  loadEmojiFont?: () => Promise<Uint8Array | null>;
+  loadEmojiFont?: (font: EmojiFont) => Promise<Uint8Array | null>;
   /** R2-backed dictionary bucket；romanize=1 時讀取整詞羅馬拼音（見
    *  fetchWholeWordRomanization）。一般字圖請求（無 romanize、lang 不合法、
    *  或未提供）完全用不到，也不會多打 R2（見該函式的 fail-open 短路）。 */
@@ -104,28 +104,43 @@ const FALLBACK_FONT_FAMILY = "Tauhu Oo 20.05";
 const TW_KAI_FONT_FAMILY = "TW-MOE-Std-Kai";
 const MAX_SHARDS_PER_REQUEST = 2;
 const MAX_ISOLATE_SHARD_CACHE_SIZE = 2;
-const EMOJI_FONT_FAMILY = "Noto Emoji";
-const EMOJI_FONT_PATH = "/fonts/NotoEmoji.ttf";
-const EMOJI_FONT_MAX_BYTES = 2 * 1024 * 1024;
-const emojiFontCache = new WeakMap<object, Promise<Uint8Array | null>>();
+export const EMOJI_FONT_FILES = {
+  noto: "NotoEmoji.ttf",
+  unifont: "UnifontUpper-1FAE9.otf",
+} as const;
+type EmojiFont = keyof typeof EMOJI_FONT_FILES;
+const emojiFontCache = new WeakMap<object, Map<EmojiFont, Promise<Uint8Array | null>>>();
 
-export function loadEmojiFontBuffer(env: FallbackEnv, origin: string) {
+function emojiFontForCell(cell: string): EmojiFont {
+  // The Unifont subset fills this specific gap; do not let it override Noto glyphs.
+  return cell.codePointAt(0) === 0x1fae9 ? "unifont" : "noto";
+}
+
+export function loadEmojiFontBuffer(env: FallbackEnv, origin: string, font: EmojiFont) {
   const binding = env.SITE_ASSETS ?? env.ASSETS;
-  const cached = emojiFontCache.get(binding);
+  let cache = emojiFontCache.get(binding);
+  if (!cache) {
+    cache = new Map();
+    emojiFontCache.set(binding, cache);
+  }
+  const cached = cache.get(font);
   if (cached) return cached;
+  const fontCache = cache;
   const loading = (async () => {
     try {
       const response = await serveAssetWithFallback(
-        new Request(new URL(EMOJI_FONT_PATH, origin)),
+        new Request(new URL(`/fonts/${EMOJI_FONT_FILES[font]}`, origin)),
         env,
       );
       if (response?.ok) {
         const bytes = new Uint8Array(await response.arrayBuffer());
-        // Check the TrueType sfnt signature; a SPA fallback is not a font.
+        // Check the sfnt signature; a SPA fallback is not a font.
+        const signature = font === "noto" ? 0x00010000 : 0x4f54544f;
+        const maxBytes = font === "noto" ? 2 * 1024 * 1024 : 32 * 1024;
         if (
           bytes.length >= 4 &&
-          bytes.length <= EMOJI_FONT_MAX_BYTES &&
-          new DataView(bytes.buffer).getUint32(0) === 0x00010000
+          bytes.length <= maxBytes &&
+          new DataView(bytes.buffer).getUint32(0) === signature
         ) {
           return bytes;
         }
@@ -135,10 +150,10 @@ export function loadEmojiFontBuffer(env: FallbackEnv, origin: string) {
     }
     return null;
   })().then((bytes) => {
-    if (!bytes) emojiFontCache.delete(binding);
+    if (!bytes) fontCache.delete(font);
     return bytes;
   });
-  emojiFontCache.set(binding, loading);
+  fontCache.set(font, loading);
   return loading;
 }
 
@@ -247,12 +262,12 @@ export async function handleImageGeneration(
 
   try {
     const cells = glyphCells(cleanText);
-    const hasEmoji = cells.some(hasEmojiGlyph);
+    const emojiFonts = new Set(cells.filter(hasEmojiGlyph).map(emojiFontForCell));
 
     const fontName = getFontName(fontParam);
     // Pure Emoji uses the bundled font regardless of the selected CJK font.
     const needsSelectedFont =
-      !hasEmoji || cells.some((cell) => cell !== " " && !hasEmojiGlyph(cell));
+      emojiFonts.size === 0 || cells.some((cell) => cell !== " " && !hasEmojiGlyph(cell));
     if (needsSelectedFont && !(await checkFontAvailability(fontName, env))) {
       // 如果字體不可用，返回純文字錯誤說明
       const errorMessage = `目前R2中尚無${fontName}字體，待更新`;
@@ -291,8 +306,8 @@ export async function handleImageGeneration(
     // buffer 一起 push 進同一個 fontBuffers 陣列，互不覆蓋。
     const resvgOptions: ResvgRenderOptions = {};
     const fontBuffers: Uint8Array[] = [];
-    if (hasEmoji) {
-      const emojiFont = await env.loadEmojiFont?.();
+    for (const font of emojiFonts) {
+      const emojiFont = await env.loadEmojiFont?.(font);
       if (!emojiFont) {
         return new Response("目前無法載入表情符號字型，請稍後再試", {
           status: 503,
@@ -772,8 +787,11 @@ async function renderGlyphCardSvg(
     const y = 10 + (padding + row) * cellSize + cellSize / 2;
 
     if (hasEmojiGlyph(char)) {
+      const isUnifont = emojiFontForCell(char) === "unifont";
+      const fontFamily = isUnifont ? "Unifont Upper" : "Noto Emoji";
+      const fontSize = isUnifont ? 340 : 285;
       textElements.push(
-        `<text x="${x}" y="${y}" dy="0.32em" font-family="${EMOJI_FONT_FAMILY}" font-size="285px" fill="#000" text-anchor="middle">${escapeXmlText(char)}</text>`,
+        `<text x="${x}" y="${y}" dy="0.32em" font-family="${fontFamily}" font-size="${fontSize}px" fill="#000" text-anchor="middle">${escapeXmlText(char)}</text>`,
       );
       continue;
     }

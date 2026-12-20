@@ -718,7 +718,7 @@ async function dispatchCore(request: Request, env: Env, ctx?: ExecutionContext):
         FONTS: env.FONTS,
         ASSETS: getAssetsBucket(env) ?? undefined,
         DICTIONARY: env.DICTIONARY,
-        loadEmojiFont: () => loadEmojiFontBuffer(env, url.origin),
+        loadEmojiFont: (font) => loadEmojiFontBuffer(env, url.origin, font),
       },
       (svg, options) => new Resvg(svg, options).render().asPng(),
     );

@@ -30,6 +30,7 @@ import type { Mock } from "vite-plus/test";
 import workerDefault, { deriveEntryEdgeCacheKey, dispatch } from "../../worker/index";
 import * as dictionaryAPI from "../../src/api/handleDictionaryAPI";
 import { resvgCalls } from "../helpers/stubs/resvg";
+import { EMOJI_GLYPH_VERSION } from "../../src/utils/emoji-glyph";
 
 type AnyEnv = Parameters<typeof dispatch>[1];
 
@@ -237,10 +238,28 @@ describe("dispatch — Emoji glyph PNG", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("loads the supplemental font without also loading Noto for 🫩 alone", async () => {
+    const subset = Uint8Array.of(0x4f, 0x54, 0x54, 0x4f);
+    const assets = vi.fn(async (request: Request) =>
+      new URL(request.url).pathname === "/fonts/UnifontUpper-1FAE9.otf"
+        ? new Response(subset)
+        : new Response(null, { status: 404 }),
+    );
+    const res = await dispatch(
+      req(`/${encodeURIComponent("🫩")}.png`),
+      makeEnv({ SITE_ASSETS: { fetch: assets } }),
+    );
+    expect(res.status).toBe(200);
+    expect(assets.mock.calls.map(([request]) => new URL(request.url).pathname)).not.toContain(
+      "/fonts/NotoEmoji.ttf",
+    );
+    expect(resvgCalls.at(-1)?.options).toMatchObject({ font: { fontBuffers: [subset] } });
+  });
+
   it("cannot reuse an unversioned cached Emoji PNG, and preserves the selected font", async () => {
     const request = req(`${pngPath}?font=sung`);
     const key = await deriveEntryEdgeCacheKey(request, makeEnv());
-    expect(key?.url).toBe(`${request.url}&__moedict_emoji=1`);
+    expect(key?.url).toBe(`${request.url}&__moedict_emoji=${EMOJI_GLYPH_VERSION}`);
   });
 
   it("leaves invalid percent encoding on its existing non-Emoji cache key", async () => {
