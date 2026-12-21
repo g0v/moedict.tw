@@ -23,7 +23,7 @@ import {
   restoreScrollPosition,
   saveScrollPosition,
   scrollContentTo,
-  transferScroll,
+  syncScrollOwner,
 } from "./utils/scroll-position";
 import { applyHeadByPath } from "./ssr/head";
 import { applyDictionaryCanonical } from "./ssr/canonical-document";
@@ -146,11 +146,9 @@ function ScrollToTop() {
   }, [location.key]);
 
   useEffect(() => {
-    // A horizontal hinge moves scrolling from the document to the content pane.
-    const observer = new MutationObserver(() => {
-      transferScroll(lastTopRef.current);
-      lastTopRef.current = getScrollTop();
-    });
+    // The native shell may already have supplied the geometry before React mounted.
+    syncScrollOwner();
+    const observer = new MutationObserver(syncScrollOwner);
     observer.observe(document.documentElement, { attributeFilter: ["data-moe-hinge"] });
     return () => observer.disconnect();
   }, []);

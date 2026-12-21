@@ -208,10 +208,11 @@ export function InlineStyles({ r2Endpoint, onReady }: InlineStylesProps) {
 
 		/* 橫向折痕（上下兩區段）：導覽與側欄留在第一區段；內容改由固定在第二區段的
 		   #main-content 自行捲動，才不會有內容捲過鉸鏈（捲動持有者見 scroll-position.ts）。 */
-		html[data-moe-hinge="horizontal"] #main-content,
-		html[data-moe-hinge="horizontal"] .document-mobile-search-has-query #main-content {
+		/* 等 syncScrollOwner 讀完原位置才切換容器，不能讓原生折痕通知先改掉捲動範圍。 */
+		html[data-moe-scroll-pane] #main-content,
+		html[data-moe-scroll-pane] .document-mobile-search-has-query #main-content {
 			position: fixed;
-			top: var(--moe-hinge-end);
+			top: var(--moe-scroll-pane-top);
 			right: 0;
 			bottom: 0;
 			left: 260px;
@@ -221,12 +222,12 @@ export function InlineStyles({ r2Endpoint, onReady }: InlineStylesProps) {
 			-webkit-overflow-scrolling: touch;
 		}
 
-		html[data-moe-hinge="horizontal"] #main-content.about-layout {
+		html[data-moe-scroll-pane] #main-content.about-layout {
 			left: 0;
 		}
 
 		/* 內容由 #main-content 捲動，document 不再捲動，也就不會有根捲軸畫進間隙。 */
-		html[data-moe-hinge="horizontal"] {
+		html[data-moe-scroll-pane] {
 			overflow: hidden;
 		}
 
@@ -250,8 +251,8 @@ export function InlineStyles({ r2Endpoint, onReady }: InlineStylesProps) {
 		}
 
 		@media (max-width: 767px) {
-			html[data-moe-hinge="horizontal"] #main-content,
-			html[data-moe-hinge="horizontal"] .document-mobile-search-has-query #main-content {
+			html[data-moe-scroll-pane] #main-content,
+			html[data-moe-scroll-pane] .document-mobile-search-has-query #main-content {
 				left: 0;
 			}
 
