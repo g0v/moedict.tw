@@ -57,7 +57,7 @@ function loadPositions(): Record<string, number> {
  * 代表由 window 捲動（桌機、手機與沒有折痕的情況）。
  */
 function getScrollOwner(): HTMLElement | null {
-  if (document.documentElement.dataset.moeHinge !== "horizontal") return null;
+  if (!document.documentElement.hasAttribute("data-moe-scroll-pane")) return null;
   return document.getElementById("main-content");
 }
 
@@ -83,11 +83,25 @@ function getMaxScroll(): number {
   return Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
 }
 
-/** 鉸鏈方向改變、捲動持有者隨之更換時，把捲動位置搬到新的持有者，舊的歸零。 */
-export function transferScroll(y: number): void {
-  window.scrollTo(0, 0);
-  const main = document.getElementById("main-content");
-  if (main) main.scrollTop = 0;
+/** scroll 事件可能還在等下一幀。先讀舊容器的現值，再讓 CSS 改變捲動範圍。 */
+export function syncScrollOwner(): void {
+  const root = document.documentElement;
+  const horizontal = root.dataset.moeHinge === "horizontal";
+  const switching = horizontal !== root.hasAttribute("data-moe-scroll-pane");
+  const y = switching ? getScrollTop() : 0;
+  // 原生端展開時會清掉 --moe-hinge-end；讀取前須保留舊面板的高度。
+  if (horizontal) {
+    root.style.setProperty("--moe-scroll-pane-top", root.style.getPropertyValue("--moe-hinge-end"));
+  } else {
+    root.style.removeProperty("--moe-scroll-pane-top");
+  }
+  if (!switching) return;
+  root.toggleAttribute("data-moe-scroll-pane", horizontal);
+  if (horizontal) window.scrollTo(0, 0);
+  else {
+    const main = document.getElementById("main-content");
+    if (main) main.scrollTop = 0;
+  }
   scrollContentTo(y);
 }
 

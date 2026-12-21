@@ -4,7 +4,7 @@ import {
   getScrollTop,
   isScrollOwnerTarget,
   restoreScrollPosition,
-  transferScroll,
+  syncScrollOwner,
 } from "../../src/utils/scroll-position";
 
 const root = document.documentElement;
@@ -15,6 +15,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   delete root.dataset.moeHinge;
+  root.removeAttribute("data-moe-scroll-pane");
+  root.style.removeProperty("--moe-scroll-pane-top");
   root.style.removeProperty("--moe-hinge-start");
   root.style.removeProperty("--moe-hinge-end");
   document.getElementById("main-content")?.remove();
@@ -84,17 +86,21 @@ describe("foldable viewport", () => {
     vi.spyOn(main, "scrollTo").mockImplementation((_x, y) => {
       main.scrollTop = y ?? 0;
     });
-    const saved = getScrollTop();
+    expect(getScrollTop()).toBe(240);
     expect(isScrollOwnerTarget(document)).toBe(true);
     root.dataset.moeHinge = "horizontal";
-    transferScroll(saved);
+    syncScrollOwner();
     expect(main.scrollTop).toBe(240);
     expect(isScrollOwnerTarget(main)).toBe(true);
     expect(isScrollOwnerTarget(document.body)).toBe(false);
     main.scrollTop = 360;
-    const panePosition = getScrollTop();
+    expect(getScrollTop()).toBe(360);
+    root.style.setProperty("--moe-hinge-end", "412px");
+    syncScrollOwner();
+    expect(main.scrollTop).toBe(360);
+    expect(root.style.getPropertyValue("--moe-scroll-pane-top")).toBe("412px");
     delete root.dataset.moeHinge;
-    transferScroll(panePosition);
+    syncScrollOwner();
     expect(scrollTo).toHaveBeenLastCalledWith(0, 360);
     expect(main.scrollTop).toBe(0);
   });
@@ -103,7 +109,11 @@ describe("foldable viewport", () => {
     root.dataset.moeHinge = "horizontal";
     const scrollTo = vi.fn();
     vi.stubGlobal("scrollTo", scrollTo);
-    transferScroll(160);
+    vi.stubGlobal("scrollY", 160);
+    syncScrollOwner();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 160);
+    delete root.dataset.moeHinge;
+    syncScrollOwner();
     expect(scrollTo).toHaveBeenLastCalledWith(0, 160);
   });
 
@@ -114,6 +124,8 @@ describe("foldable viewport", () => {
     root.dataset.moeHinge = "horizontal";
     vi.spyOn(main, "scrollHeight", "get").mockReturnValue(1400);
     vi.spyOn(main, "clientHeight", "get").mockReturnValue(400);
+    vi.stubGlobal("scrollTo", vi.fn());
+    syncScrollOwner();
     const move = vi.spyOn(main, "scrollTo");
     await new Promise<void>((done) => restoreScrollPosition(800, done));
     expect(move).toHaveBeenCalledWith(0, 800);
