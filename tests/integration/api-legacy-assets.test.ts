@@ -16,6 +16,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { fetchFromServer } from "./_harness";
+import { collectDictionaryFixtures } from "../helpers/fixtures";
 import { startTestServer, type TestServer } from "../helpers/miniflare-server";
 
 describe("/assets/js/jquery.strokeWords.js", () => {
@@ -86,6 +87,8 @@ let taggedServer: TestServer | null = null;
 async function getTaggedServer(): Promise<TestServer> {
   if (taggedServer) return taggedServer;
   const server = await startTestServer({
+    // Only the entry shell needs dictionary data. Release assets are seeded below.
+    fixtures: collectDictionaryFixtures(),
     versionMetadata: { id: TEST_VERSION_ID, tag: TEST_TAG, timestamp: "2026-07-12T00:00:00Z" },
   });
   // Seed R2 with release-scoped index.html and an immutable hashed asset.
@@ -114,9 +117,7 @@ async function getTaggedServer(): Promise<TestServer> {
 }
 
 beforeAll(async () => {
-  // Seed the 6,063-object corpus under the fixture hook budget, before any
-  // request test starts. Lazy startup inside a test can exhaust its timeout
-  // and let the next test start a second server while the first is seeding.
+  // Finish seeding before requests can race to create a second server.
   await getTaggedServer();
 });
 
