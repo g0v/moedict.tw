@@ -8,10 +8,16 @@ import { defineConfig, type Plugin, type ProxyOptions, lazyPlugins } from "vite-
 import react from "@vitejs/plugin-react";
 
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { tryDecodeURIComponent } from "./src/utils/dictionary-route";
+import {
+  DICTIONARY_HEADWORD_HEADER,
+  stripLangPrefix,
+  tryDecodeURIComponent,
+} from "./src/utils/dictionary-route";
 import { STROKE_JSON_BASE_URL } from "./src/utils/media-cdn";
 import { handleDictionaryAPI } from "./src/api/handleDictionaryAPI";
 import { handleListAPI, isListPath } from "./src/api/handleListAPI";
+import { isEmojiOnlyGlyphCard } from "./src/utils/emoji-glyph";
+import { EMOJI_FONT_FILES, handleImageGeneration } from "./src/utils/image-generation";
 
 interface LocalStaticMount {
   prefix: string;
@@ -221,6 +227,8 @@ async function pipeWebResponse(response: Response, res: ServerResponse): Promise
   const contentType = response.headers.get("Content-Type") ?? "application/json; charset=utf-8";
   res.statusCode = response.status;
   res.setHeader("Content-Type", contentType);
+  const headword = response.headers.get(DICTIONARY_HEADWORD_HEADER);
+  if (headword !== null) res.setHeader(DICTIONARY_HEADWORD_HEADER, headword);
   // Dev server never caches; prod Cache-Control/Cache-Tag are meaningless locally.
   res.setHeader("Cache-Control", "no-store");
   res.end(response.status === 204 ? undefined : await response.text());
@@ -286,6 +294,52 @@ async function serveLocalDictionaryApi(
   return false;
 }
 
+async function serveLocalEmojiPng(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+): Promise<boolean> {
+  if ((req.method !== "GET" && req.method !== "HEAD") || !url.pathname.endsWith(".png")) {
+    return false;
+  }
+  const text = tryDecodeURIComponent(url.pathname.slice(1, -4));
+  if (text === null || !isEmojiOnlyGlyphCard(stripLangPrefix(text, { "!": "t" }).rest)) {
+    return false;
+  }
+
+  const response = await handleImageGeneration(
+    url,
+    {
+      FONTS: { get: async () => null },
+      DICTIONARY: localDictionaryEnv.DICTIONARY,
+      loadEmojiFont: (font) =>
+        fs.promises
+          .readFile(path.join(publicDir, "fonts", EMOJI_FONT_FILES[font]))
+          .catch(() => null),
+    },
+    async (svg, options) => {
+      // Plain Vite runs outside Workerd, which uses a different WASM entry point.
+      const { Resvg } = await import("@cf-wasm/resvg/node");
+      const renderer = await Resvg.create(svg, options);
+      try {
+        const image = renderer.render();
+        try {
+          return Uint8Array.from(image.asPng());
+        } finally {
+          image.free();
+        }
+      } finally {
+        renderer.free();
+      }
+    },
+  );
+  res.statusCode = response.status;
+  res.setHeader("Content-Type", response.headers.get("Content-Type") ?? "image/png");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(req.method === "HEAD" ? undefined : Buffer.from(await response.arrayBuffer()));
+  return true;
+}
+
 function localDataAssetsPlugin(): Plugin {
   return {
     name: "moedict-local-data-assets",
@@ -298,7 +352,8 @@ function localDataAssetsPlugin(): Plugin {
           return;
         }
 
-        const pathname = new URL(requestUrl, "http://localhost").pathname;
+        const url = new URL(requestUrl, "http://localhost");
+        const { pathname } = url;
 
         // Proxy /api/stroke-json/{cp}.json and /stroke-json/{cp}.json to Rackspace CDN,
         // mirroring the production Worker; otherwise Vite's SPA fallback returns HTML
@@ -310,6 +365,9 @@ function localDataAssetsPlugin(): Plugin {
         }
 
         if (await serveLocalDictionaryApi(req, res)) {
+          return;
+        }
+        if (await serveLocalEmojiPng(req, res, url)) {
           return;
         }
 

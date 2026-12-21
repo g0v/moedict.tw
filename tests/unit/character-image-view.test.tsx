@@ -9,6 +9,7 @@ import {
   GlyphImage,
   renderFormattedPhonetics,
 } from "../../src/components/CharacterImageView";
+import { EMOJI_GLYPH_VERSION } from "../../src/utils/emoji-glyph";
 
 describe("CharacterImage phonetic caption rendering", () => {
   it("renders hostile formatter input as literal text without markup", () => {
@@ -18,6 +19,29 @@ describe("CharacterImage phonetic caption rendering", () => {
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<script");
+  });
+});
+
+describe("CharacterImage local Emoji preview", () => {
+  it.each([
+    ["😇", `/%F0%9F%98%87.png?emoji=${EMOJI_GLYPH_VERSION}`],
+    ["👩‍💻", `/${encodeURIComponent("👩‍💻")}.png?emoji=${EMOJI_GLYPH_VERSION}`],
+    ["👁", `/${encodeURIComponent("👁")}.png?emoji=${EMOJI_GLYPH_VERSION}`],
+    ["眼👁", `https://www.moedict.tw/${encodeURIComponent("眼👁")}.png?emoji=${EMOJI_GLYPH_VERSION}`],
+    ["👁\uFE0E", `https://www.moedict.tw/${encodeURIComponent("👁\uFE0E")}.png`],
+  ])("uses the appropriate dev image origin for %s", (word, src) => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <CharacterImageView
+          lang="a"
+          langTokenPrefix=""
+          queryWord={word}
+          terms={[]}
+          showOtherDictionaries={false}
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toContain(`src="${src}"`);
   });
 });
 
@@ -58,7 +82,13 @@ describe("CharacterImage share permalink", () => {
       flushSync(() => {
         root.render(
           <MemoryRouter>
-            <CharacterImageView lang="a" langTokenPrefix="" queryWord="萌" terms={[]} />
+            <CharacterImageView
+              lang="a"
+              langTokenPrefix=""
+              queryWord="萌"
+              terms={[]}
+              showOtherDictionaries={false}
+            />
           </MemoryRouter>,
         );
       });
@@ -132,7 +162,13 @@ describe("CharacterImage print button", () => {
       flushSync(() => {
         root.render(
           <MemoryRouter>
-            <CharacterImageView lang="a" langTokenPrefix="" queryWord="萌" terms={[]} />
+            <CharacterImageView
+              lang="a"
+              langTokenPrefix=""
+              queryWord="萌"
+              terms={[]}
+              showOtherDictionaries={false}
+            />
           </MemoryRouter>,
         );
       });
@@ -269,7 +305,13 @@ describe("GlyphImage offline fallback", () => {
       flushSync(() => {
         root.render(
           <MemoryRouter>
-            <CharacterImageView lang="t" langTokenPrefix="'" queryWord="'水" terms={["玉"]} />
+            <CharacterImageView
+              lang="t"
+              langTokenPrefix="'"
+              queryWord="'水"
+              terms={["玉"]}
+              showOtherDictionaries={false}
+            />
           </MemoryRouter>,
         );
       });

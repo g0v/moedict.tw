@@ -30,6 +30,11 @@
   不可任何再編碼——保持原檔 byte-identical。
 - 字圖 PNG 產生器的 fallback 字型 Tauhu Oo（豆腐烏，**SIL OFL 1.1**，
   `data/assets/fonts/`）授權乾淨，可自由處理。
+- 字圖 Emoji 使用未修改的單色 `public/fonts/NotoEmoji.ttf`（**SIL OFL 1.1**，
+  同目錄附 `NotoEmoji.OFL.txt`；來源為 `google/fonts@b979dba` 的 `ofl/notoemoji/NotoEmoji[wght].ttf`）。
+  字型隨 `SITE_ASSETS` 與版本化 R2 fallback 發版，不需另上傳字型桶。
+  `🫩`（U+1FAE9）另外使用 GNU Unifont Upper 17.0.03 的單字子集
+  `public/fonts/UnifontUpper-1FAE9.otf`；同目錄的 `UnifontUpper-1FAE9.OFL.txt` 記錄 SIL OFL 1.1、來源與分割方式。
 
 ## 專案定位
 
@@ -74,6 +79,7 @@ vp run typecheck        # tsc -b --noEmit，專案參照的正式檢查
 
 - **預設**：`localDataAssetsPlugin()` 先於 `server.proxy`。`serveLocalDictionaryApi` 用本機檔案重用 `handleDictionaryAPI`、`handleListAPI`，
   詞條、清單、部首、分類、index、search-index、xref 直接反映本機資料（`no-store`）。缺檔就 `next()`。
+  純 Emoji 的 `.png` 也由本機 middleware 用隨專案附的單色字型與同一套字圖渲染流程產生；dev 字圖頁使用同源 PNG。
   `public/` 已有的檔案優先；其餘如 `/api/config`、CNS、oEmbed、舊 CSS 由 `VITE_DEV_API_ORIGIN`
   （預設 `https://www.moedict.tw`）承接。JSON／CSS 收到 HTML 時先查 middleware 順序與 proxy，可能落到 SPA fallback。
   要載入遠端字型用 5173、3000 或 8787 埠（`commands/r2-assets-cors.json`）。
@@ -272,6 +278,10 @@ GET 經 `peekStrokeCorpusDigest` 取得 digest，內部快取 key 加 `__moedict
 | search-index      | 3600s / 7d                                    |
 | HTML shell        | 0 / 60s                                       |
 | 字圖 PNG          | 1d / 1y                                       |
+
+Emoji 字圖使用獨立的 Worker 快取版本 `EMOJI_GLYPH_VERSION`，不讀舊的叉號圖；
+頁面字圖 URL 也帶 `?emoji=<版本>`。新的 Emoji PNG 回應不進 Zone CDN；首次發布後，
+曾在 Zone CDN 快取的無版本 PNG URL 仍需在發布窗口另行清除 Zone 快取。
 
 1. **Worker Cache API**：看 `X-Moedict-Edge-Cache`。`dispatch()` 只存 GET 200、有正 `s-maxage` 的非 HTML 回應，
    排除 `no-store`、`private`、`Set-Cookie`。先將保留完整 `s-maxage` 的 clone 寫入 `caches.default`。HTML shell 即使有 TTL 也不進此層。
