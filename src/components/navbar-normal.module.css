@@ -168,3 +168,22 @@
   display: block;
   margin: 3px auto;
 }
+
+/* 摺疊螢幕鉸鏈（契約見 utils/hinge.ts）：下拉選單不超出第一區段 */
+:global(html[data-moe-hinge="horizontal"]) .dropdownMenuRoot {
+  max-height: calc(var(--moe-hinge-start) - 76px);
+}
+
+@media (min-width: 768px) {
+  :global(html[data-moe-hinge="horizontal"]) .dropdownSubmenu > .dropdownMenu {
+    max-height: calc(var(--moe-hinge-start) - 60px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 767px) {
+  /* 留出 12px，讓選單的陰影也不會畫進間隙 */
+  :global(html[data-moe-hinge="vertical"]) .dropdownMenuRoot {
+    width: calc(var(--moe-hinge-start) - 12px);
+  }
+}

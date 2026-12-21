@@ -18,8 +18,12 @@ import { readLastLookup } from "./utils/word-record-utils";
 import {
   disableNativeScrollRestoration,
   getSavedScrollPosition,
+  getScrollTop,
+  isScrollOwnerTarget,
   restoreScrollPosition,
   saveScrollPosition,
+  scrollContentTo,
+  transferScroll,
 } from "./utils/scroll-position";
 import { applyHeadByPath } from "./ssr/head";
 import { applyDictionaryCanonical } from "./ssr/canonical-document";
@@ -101,6 +105,7 @@ function ScrollToTop() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const restoringRef = useRef(false);
+  const lastTopRef = useRef(0);
 
   useEffect(disableNativeScrollRestoration, []);
 
@@ -115,23 +120,40 @@ function ScrollToTop() {
       }
       return;
     }
-    window.scrollTo(0, 0);
+    lastTopRef.current = 0;
+    scrollContentTo(0);
   }, [location.pathname, location.key, navigationType]);
 
   useEffect(() => {
-    let ticking = false;
-    const handleScroll = () => {
-      if (restoringRef.current) return;
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        if (!restoringRef.current) saveScrollPosition(location.key, window.scrollY);
-        ticking = false;
+    let frame: number | undefined;
+    const handleScroll = (event: Event) => {
+      if (!isScrollOwnerTarget(event.target)) return;
+      lastTopRef.current = getScrollTop();
+      if (restoringRef.current || frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        if (!restoringRef.current) saveScrollPosition(location.key, lastTopRef.current);
+        frame = undefined;
       });
     };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll, { capture: true });
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+        saveScrollPosition(location.key, lastTopRef.current);
+      }
+    };
   }, [location.key]);
+
+  useEffect(() => {
+    // A horizontal hinge moves scrolling from the document to the content pane.
+    const observer = new MutationObserver(() => {
+      transferScroll(lastTopRef.current);
+      lastTopRef.current = getScrollTop();
+    });
+    observer.observe(document.documentElement, { attributeFilter: ["data-moe-hinge"] });
+    return () => observer.disconnect();
+  }, []);
 
   return null;
 }
@@ -188,6 +210,10 @@ function formatWordPath(word: string, lang: "a" | "t" | "h" | "c"): string {
 function HomeRoute() {
   const lastLookup = readLastLookup();
   if (!lastLookup) {
+    // Back must return to the first entry, not re-read lastLookup at "/".
+    if ((window as Window & { Capacitor?: unknown }).Capacitor) {
+      return <Navigate to="/萌" replace />;
+    }
     return <DictionaryA word="萌" />;
   }
   return <Navigate to={formatWordPath(lastLookup.word, lastLookup.lang)} replace />;

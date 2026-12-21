@@ -11,6 +11,7 @@ import {
 import { rightAngle } from "../utils/ruby2hruby";
 import { decorateRuby, formatBopomofo, formatPinyin } from "../utils/bopomofo-pinyin-utils";
 import { sanitizeDictionaryHtml } from "../utils/sanitize-dictionary-html";
+import { getHingeSegmentAt } from "../utils/hinge";
 
 const ATTR = "data-radical-id";
 const RESULT_LINK_SELECTOR = ".result a[href]:not(.xref)";
@@ -297,8 +298,14 @@ function resolveTooltipTop(
     document.documentElement.clientHeight || 0,
     window.innerHeight || 0,
   );
-  const spaceBelow = viewportHeight - anchorRect.bottom;
-  const spaceAbove = anchorRect.top;
+  const segment = getHingeSegmentAt(
+    anchorRect.left + anchorRect.width / 2,
+    anchorRect.top + anchorRect.height / 2,
+    window.innerWidth || 0,
+    viewportHeight,
+  );
+  const spaceBelow = segment.bottom - anchorRect.bottom;
+  const spaceAbove = anchorRect.top - segment.top;
   const canPlaceBelow = spaceBelow >= tooltipHeight + gap;
   const canPlaceAbove = spaceAbove >= tooltipHeight + gap;
 
@@ -397,15 +404,26 @@ export function useRadicalTooltip(): void {
         document.documentElement.clientHeight || 0,
         window.innerHeight || 0,
       );
+      // 有鉸鏈時，tooltip 只能放在錨點所在的區段內，不可跨過間隙。
+      const segment = getHingeSegmentAt(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+        viewportWidth,
+        viewportHeight,
+      );
+      element.style.maxWidth = segment.hinged
+        ? `${Math.min(360, segment.right - segment.left - 16)}px`
+        : "";
+      element.style.maxHeight = segment.hinged ? `${segment.bottom - segment.top - 16}px` : "";
       const tooltipWidth = element.offsetWidth || 240;
       const tooltipHeight = element.offsetHeight || 160;
 
-      const minX = scrollX + 8;
-      let maxX = scrollX + Math.max(viewportWidth - tooltipWidth - 8, 8);
+      const minX = scrollX + segment.left + 8;
+      let maxX = scrollX + Math.max(segment.right - tooltipWidth - 8, segment.left + 8);
       if (maxX < minX) maxX = minX;
 
-      const minY = scrollY + 8;
-      let maxY = scrollY + Math.max(viewportHeight - tooltipHeight - 8, 8);
+      const minY = scrollY + segment.top + 8;
+      let maxY = scrollY + Math.max(segment.bottom - tooltipHeight - 8, segment.top + 8);
       if (maxY < minY) maxY = minY;
 
       const desiredX = scrollX + rect.left + rect.width / 2 - tooltipWidth / 2;

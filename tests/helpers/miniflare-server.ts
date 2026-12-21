@@ -20,6 +20,8 @@ export interface TestServer {
 export interface StartOptions {
   includeAssets?: boolean;
   port?: number;
+  /** A secondary server can supply its own fixtures instead of duplicating the corpus. */
+  fixtures?: FixtureEntry[];
   /** When set, binds `CF_VERSION_METADATA` to this value. */
   versionMetadata?: { id: string; tag: string; timestamp: string };
 }
@@ -113,7 +115,7 @@ export async function startTestServer(options: StartOptions = {}): Promise<TestS
   // checks a font in ASSETS. Seed DICTIONARY first, then ASSETS/FONTS, so the
   // font probe cannot turn 200 before the dictionary is ready. Probing a
   // dictionary path itself would memoize an early miss in the Worker.
-  const fixtures = collectAllFixtures();
+  const fixtures = options.fixtures ?? collectAllFixtures();
   await seedBucket(mf, "DICTIONARY", fixtures);
   await Promise.all([seedBucket(mf, "ASSETS", fixtures), seedBucket(mf, "FONTS", fixtures)]);
 

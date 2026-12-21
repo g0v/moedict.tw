@@ -158,6 +158,108 @@ export function InlineStyles({ r2Endpoint, onReady }: InlineStylesProps) {
 			background-color: hsl(0, 0%, 97%);
 		}
 
+		/* 摺疊螢幕鉸鏈（契約見 utils/hinge.ts）：html[data-moe-hinge] 與 --moe-hinge-start/-end
+		   由 web 觀察器或原生端寫入；沒有實際遮擋的間隙時不套用任何規則。
+		   直向折痕（左右兩區段）：導覽、側欄與浮層留在第一區段，內容移入第二區段。 */
+		html[data-moe-hinge="vertical"] #main-content,
+		html[data-moe-hinge="vertical"] #main-content.about-layout {
+			margin-left: var(--moe-hinge-end);
+		}
+
+		html[data-moe-hinge="vertical"] #user-pref {
+			max-width: var(--moe-hinge-start);
+		}
+
+		/* 面板只剩單一區段的高度時，絕對定位的「關閉」會蓋住中段的設定項；改成跟著內容排列。 */
+		html[data-moe-hinge] #user-pref .btn-primary.btn-close {
+			position: static;
+			margin: 12px 0;
+		}
+
+		@media (min-width: 768px) {
+			html[data-moe-hinge="vertical"] #query-box.query-box {
+				width: min(260px, var(--moe-hinge-start));
+			}
+
+			html[data-moe-hinge="vertical"] .fulltext-search-panel {
+				right: auto;
+				left: 0;
+				width: min(360px, calc(100vw - var(--moe-hinge-end) - 24px));
+			}
+		}
+
+		@media (max-width: 767px) {
+			html[data-moe-hinge="vertical"] #query-box.query-box,
+			html[data-moe-hinge="vertical"] nav.navbar-fixed-top,
+			html[data-moe-hinge="vertical"] .app-shell > .nav-bg {
+				width: var(--moe-hinge-start) !important;
+				right: auto !important;
+			}
+
+			html[data-moe-hinge="vertical"] #main-content,
+			html[data-moe-hinge="vertical"] .document-mobile-search-has-query #main-content {
+				margin-top: calc(var(--moe-safe-area-top) + 16px);
+			}
+
+			html[data-moe-hinge="vertical"] .ui-autocomplete.search-results {
+				right: calc(100vw - var(--moe-hinge-start) + 15px) !important;
+			}
+		}
+
+		/* 橫向折痕（上下兩區段）：導覽與側欄留在第一區段；內容改由固定在第二區段的
+		   #main-content 自行捲動，才不會有內容捲過鉸鏈（捲動持有者見 scroll-position.ts）。 */
+		html[data-moe-hinge="horizontal"] #main-content,
+		html[data-moe-hinge="horizontal"] .document-mobile-search-has-query #main-content {
+			position: fixed;
+			top: var(--moe-hinge-end);
+			right: 0;
+			bottom: 0;
+			left: 260px;
+			margin: 0;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			-webkit-overflow-scrolling: touch;
+		}
+
+		html[data-moe-hinge="horizontal"] #main-content.about-layout {
+			left: 0;
+		}
+
+		/* 內容由 #main-content 捲動，document 不再捲動，也就不會有根捲軸畫進間隙。 */
+		html[data-moe-hinge="horizontal"] {
+			overflow: hidden;
+		}
+
+		html[data-moe-hinge="horizontal"] #user-pref {
+			max-height: calc(var(--moe-hinge-start) - 50px - var(--moe-safe-area-top));
+		}
+
+
+		html[data-moe-hinge="horizontal"] .fulltext-search-panel {
+			max-height: calc(var(--moe-hinge-start) - 100px);
+		}
+
+		@media (min-width: 768px) {
+			html[data-moe-hinge="horizontal"] #query-box.query-box {
+				bottom: calc(100vh - var(--moe-hinge-start));
+			}
+
+			html[data-moe-hinge="horizontal"] .ui-autocomplete.search-results {
+				max-height: calc(var(--moe-hinge-start) - 133px) !important;
+			}
+		}
+
+		@media (max-width: 767px) {
+			html[data-moe-hinge="horizontal"] #main-content,
+			html[data-moe-hinge="horizontal"] .document-mobile-search-has-query #main-content {
+				left: 0;
+			}
+
+			html[data-moe-hinge="horizontal"] .ui-autocomplete.search-results {
+				max-height: calc(var(--moe-hinge-start) - 165px) !important;
+			}
+		}
+
 		@media print {
 			.query-box,
 			.nav-bg,

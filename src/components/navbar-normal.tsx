@@ -9,6 +9,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toggleUserPrefPanel } from "./user-pref";
 import { computeLangSwitchPathAsync, LANG_PREFIX } from "../utils/xref-switch-utils";
 import { readLRUWords } from "../utils/word-record-utils";
+import { getHingeSegmentAt } from "../utils/hinge";
 import { FullTextSearch } from "./full-text-search";
 import { SvgIcon } from "./SvgIcon";
 import styled from "./navbar-normal.module.css";
@@ -527,6 +528,26 @@ function DropdownSubmenu({
 
     if (currentTargetRect.bottom > innerDropdownMenuRect.bottom) {
       innerDropdownMenu.style.top = `${currentTargetRect.bottom - innerDropdownMenuRect.height}px`;
+    }
+
+    // 有鉸鏈時，飛出選單必須整個留在父選單所在的區段內：右側放不下就翻到父選單左側，
+    // 垂直方向則夾在區段上下界之間（下緣多留 24px，讓陰影不進入間隙）。
+    const segment = getHingeSegmentAt(
+      parentRect.left,
+      parentRect.top,
+      window.innerWidth,
+      window.innerHeight,
+    );
+    if (segment.hinged) {
+      const menuRect = innerDropdownMenu.getBoundingClientRect();
+      if (menuRect.right > segment.right) {
+        innerDropdownMenu.style.left = `${Math.max(segment.left, parentRect.left - menuRect.width)}px`;
+      }
+      const clampedTop = Math.max(
+        segment.top,
+        Math.min(menuRect.top, segment.bottom - menuRect.height - 24),
+      );
+      innerDropdownMenu.style.top = `${clampedTop}px`;
     }
   };
 
