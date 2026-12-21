@@ -51,6 +51,46 @@ function loadPositions(): Record<string, number> {
   return {};
 }
 
+/**
+ * 目前負責捲動內容的元素。水平折痕（上下兩區段）時，內容改在固定於第二區段的
+ * `#main-content` 內捲動，內容才不會捲過鉸鏈的遮擋區；其他情況回傳 null，
+ * 代表由 window 捲動（桌機、手機與沒有折痕的情況）。
+ */
+function getScrollOwner(): HTMLElement | null {
+  if (document.documentElement.dataset.moeHinge !== "horizontal") return null;
+  return document.getElementById("main-content");
+}
+
+/** 捲動事件的目標是否為目前的捲動持有者（忽略側欄、浮層等內部捲動）。 */
+export function isScrollOwnerTarget(target: EventTarget | null): boolean {
+  const owner = getScrollOwner();
+  return owner ? target === owner : target === document;
+}
+
+export function getScrollTop(): number {
+  return getScrollOwner()?.scrollTop ?? window.scrollY;
+}
+
+export function scrollContentTo(y: number): void {
+  const owner = getScrollOwner();
+  if (owner) owner.scrollTo(0, y);
+  else window.scrollTo(0, y);
+}
+
+function getMaxScroll(): number {
+  const owner = getScrollOwner();
+  if (owner) return Math.max(owner.scrollHeight - owner.clientHeight, 0);
+  return Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
+}
+
+/** 鉸鏈方向改變、捲動持有者隨之更換時，把捲動位置搬到新的持有者，舊的歸零。 */
+export function transferScroll(y: number): void {
+  window.scrollTo(0, 0);
+  const main = document.getElementById("main-content");
+  if (main) main.scrollTop = 0;
+  scrollContentTo(y);
+}
+
 export function saveScrollPosition(key: string, y: number): void {
   const positions = loadPositions();
   positions[key] = y;
@@ -79,9 +119,9 @@ export function restoreScrollPosition(targetY: number, onSettled: () => void): v
   let attempts = 0;
   const tryRestore = () => {
     attempts += 1;
-    const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
+    const maxScroll = getMaxScroll();
     if (maxScroll >= targetY || attempts >= RESTORE_MAX_ATTEMPTS) {
-      window.scrollTo(0, Math.min(targetY, maxScroll));
+      scrollContentTo(Math.min(targetY, maxScroll));
       onSettled();
       return;
     }

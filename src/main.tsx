@@ -7,6 +7,7 @@ import "./index.css";
 import App from "./App.tsx";
 import { applyHeadByPath } from "./ssr/head";
 import { seedDictionaryEntry } from "./utils/dictionary-cache";
+import { startHingeObserver } from "./utils/hinge";
 import { applyLegacyHashRewrite } from "./utils/legacy-hash-shim";
 import { applyTheme, readThemePref } from "./utils/theme-utils";
 
@@ -78,6 +79,7 @@ function applyPlatformClasses() {
 // 在渲染前先修正 URL、套用外觀模式和設置攔截器
 applyTheme(readThemePref());
 applyPlatformClasses();
+startHingeObserver();
 applyLegacyHashRewrite();
 fixInitialURL();
 setupHistoryInterceptor();
