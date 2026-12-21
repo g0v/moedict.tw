@@ -53,6 +53,8 @@ async function requestDictionary(token: string, signal?: AbortSignal): Promise<D
   } catch {
     data = {};
   }
+  // An abort during body reading must not become a successful empty cache entry.
+  signal?.throwIfAborted();
   return {
     ok: response.ok,
     status: response.status,
