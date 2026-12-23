@@ -22,7 +22,7 @@
 | 2025 年 9 月至 2026 年 3 月     | 依 Bestian 的重構紀錄，新版先處理字圖與 JSON 端點，再以 React、Vite 與 Worker 架構重建網站，並由社群協助修正實際使用問題。                            | [重構紀錄][重構文章]                                    |
 | 2026-12-07／12-09               | issue #190 提議建立歷史文件；唐鳳支持在根目錄共筆 `History.md`，從有日期、有出處的紀錄逐步累積。                                                      | [提案][歷史提案]、[決策留言][歷史決策]                  |
 
-這份時間軸先收錄已有來源的節點。其間各語言、平台與衍生應用的加入時間，仍歡迎參與者依當年的紀錄補齊。
+這份時間軸先收錄已有來源的節點。部分應用的早期紀錄見[衍生作品](#衍生作品)，其餘仍歡迎參與者依當年的紀錄補齊。
 
 ## 開放資料與語言文化
 
@@ -62,6 +62,19 @@ Bestian 的[〈使用者端幾乎無感，但其實相當巨大的工程——�
 
 文章也記錄 Link1515 協助端點問題、clhuang224 處理注音選字時的按鍵攔截，以及資料更新和行動裝置測試的困難。這是重構參與者對該階段的敘述；文中對測試、技術限制與資料狀態的描述，應放回當時閱讀。[本專案的版本紀錄][新版紀錄]可供繼續查核。重構承接了早期的資料與協作成果，是萌典歷史延續的一段。
 
+## 衍生作品
+
+萌典的介面與開放資料，後來也被用在遊戲、辭典和語言學習工具。以下並列直接衍生的作品，以及沿用資料或受介面啟發的獨立專案。提交日期換算為臺灣時間，記的是可查到的開發節點，不等於專案啟動或網站上線日期。
+
+- **[萌典方塊][萌典方塊]**：以漢字組詞的方塊遊戲。2013-10-06，唐鳳在萌典啄木鳥的程式庫提交了[介面雛形][方塊介面]及[可玩的雛形][方塊初版]。
+- **[萌典閃卡][萌典閃卡]**：用閃卡背單字。2013-10-20，Bestian 在同一程式庫加入[閃卡雛形][閃卡初版]。
+- **[阿美語萌典（舊版）][阿美語萌典舊站]**：由萌典介面延伸的阿美語線上辭典。2014-09-30 已有[阿美語版展示檔][阿美語展示檔]的作者紀錄；這段開發歷史後來才匯入[舊版程式庫][阿美語舊版程式庫]。
+- **[iTaigi 愛台語][iTaigi]**：讓使用者查詢台語怎麼說，也能補充自己的講法。2015-01-18，[舊程式庫][iTaigi 舊程式庫]已有[介面開發紀錄][iTaigi 早期提交]。
+- **[阿美語萌典（新版）][阿美語新版程式庫]**：延續舊版辭典的重寫專案，已有[新版網站][阿美語萌典新站]。新版程式庫的[首筆提交][阿美語新版初版]為 2024-07-26。
+- **[TaiwanCards][TaiwanCards]**：以正體字、注音和間隔複習協助外語學習者學習臺灣華語。[資料來源頁][TaiwanCards 資料來源]列出 `g0v/moedict-data` 為詞目音讀來源之一。2026-07-31 的[公開程式庫首筆提交][TaiwanCards 公開紀錄]已將早期歷史合成一筆，並記載其前身為 DenCards；不能用這一天推定專案起點。
+- **[萌典字流][萌典字流]**：透過萌典 API 取得字詞，讓字卡沿軌道流動，供使用者探索和收藏。2026-12-18，Bestian 提交了[最小可用版本][萌典字流初版]。
+- **[注音字流][注音字流程式庫]**：受萌典字流啟發，以火車字卡練習注音與拼讀，另有[線上版][注音字流]。2026-12-22，Jim-0102 提交了[第一版火車字卡][注音字流初版]。
+
 ## 如何一起補寫
 
 歡迎以 PR 補充、校訂，從一則紀錄開始即可：
@@ -94,3 +107,25 @@ Bestian 的[〈使用者端幾乎無感，但其實相當巨大的工程——�
 [新版紀錄]: https://github.com/g0v/moedict.tw/commits/main/
 [歷史提案]: https://github.com/g0v/moedict.tw/issues/190
 [歷史決策]: https://github.com/g0v/moedict.tw/issues/190#issuecomment-7548374625
+[萌典方塊]: https://dodo.moedict.tw/moetris.html
+[方塊介面]: https://github.com/g0v/moedict-dodo/commit/111699088acff2de7a08f90009db20c151474107
+[方塊初版]: https://github.com/g0v/moedict-dodo/commit/5df82e27355dfc1c9df9c623ecef1f2a294e9717
+[萌典閃卡]: https://dodo.moedict.tw/moecard.html
+[閃卡初版]: https://github.com/g0v/moedict-dodo/commit/4f9deba79f59428428ad8a132526c332c40a1501
+[阿美語萌典舊站]: https://amis.moedict.tw/
+[阿美語舊版程式庫]: https://github.com/g0v/amis-moedict
+[阿美語展示檔]: https://github.com/g0v/amis-moedict/commit/377bea678cc5b4d583d30fbbd2ff0a3a11f115f8
+[iTaigi]: https://itaigi.tw/
+[iTaigi 舊程式庫]: https://github.com/g0v/itaigi
+[iTaigi 早期提交]: https://github.com/g0v/itaigi/commit/cb751de26d552fc50dad49ebd85a7548fd9170b3
+[阿美語新版程式庫]: https://github.com/g0v/amis-moedict-new/
+[阿美語萌典新站]: https://new-amis.moedict.tw/
+[阿美語新版初版]: https://github.com/g0v/amis-moedict-new/commit/893bf70bc7c8ec04be05bc56f7a356d4457a169c
+[TaiwanCards]: https://taiwancards.app/en/
+[TaiwanCards 資料來源]: https://taiwancards.app/en/licenses
+[TaiwanCards 公開紀錄]: https://github.com/taiwancards/taiwancards/commit/82747eef51131031d2d14cc2592077a3fc3a8c28
+[萌典字流]: https://flow.moedict.tw/
+[萌典字流初版]: https://github.com/g0v/moedict-flow/commit/2f99cd396cc3396a450e299bdcd46cbf45369b44
+[注音字流程式庫]: https://github.com/Jim-0102/zhuyin-flow
+[注音字流]: https://zhuyin-flow.pages.dev/
+[注音字流初版]: https://github.com/Jim-0102/zhuyin-flow/commit/23e57c2b594272aae5213378e508b79d10ba9704
