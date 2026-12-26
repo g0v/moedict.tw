@@ -58,6 +58,29 @@ describe("handleDictionaryAPI — top-level routing", () => {
     expect(body).toBeTruthy();
   });
 
+  it("decodes the missing glyph in the ㄌㄧˊ quotation for 釃 (#204)", async () => {
+    const env = {
+      DICTIONARY: makeR2({
+        "pack/451.txt": JSON.stringify({
+          [escape("釃")]: {
+            h: [
+              {
+                b: "ㄌㄧˊ",
+                d: [{ q: ["《`集韻~．`平聲~．`支~`韻~》：「`釃~，`以~`水~&4364_.gif;`糟~。」"] }],
+              },
+            ],
+          },
+        }),
+      }),
+    };
+    const { request, url } = makeRequest("/api/釃.json");
+    const res = await handleDictionaryAPI(request, url, env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      heteronyms: [{ definitions: [{ quote: [expect.stringContaining("䍤")] }] }],
+    });
+  });
+
   it("uses fixed-star CORS and 200-only cache headers on dictionary GETs", async () => {
     const env = {
       DICTIONARY: makeR2({
