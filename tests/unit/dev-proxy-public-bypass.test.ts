@@ -19,9 +19,30 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { servedFromPublicDir } from "../../vite.config";
+import { isLocalDictionaryJson, servedFromPublicDir } from "../../vite.config";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+describe("local dictionary JSON routing", () => {
+  it.each([
+    "/src/generated/gif-markers.json?import",
+    "/manifest.json",
+    "/dictionary/a/xref.json",
+    "/search-index/a.json",
+    "/assets-legacy/fonts/tw-kai-shards.manifest.json",
+    "/api/stroke-json/91c3.json",
+    "/api/cns/釃.json",
+  ])("leaves %s to the module, file or dedicated handler", (url) => {
+    expect(isLocalDictionaryJson(new URL(url, "http://localhost").pathname)).toBe(false);
+  });
+
+  it.each(["/api/釃.json", "/釃.json", "/a/釃.json", "/raw/釃.json", "/api/manifest.json"])(
+    "still serves %s through dictionary lookup",
+    (url) => {
+      expect(isLocalDictionaryJson(new URL(url, "http://localhost").pathname)).toBe(true);
+    },
+  );
+});
 
 describe("dev proxy public/ bypass", () => {
   it("serves a real file under public/ locally", () => {

@@ -234,6 +234,19 @@ async function pipeWebResponse(response: Response, res: ServerResponse): Promise
   res.end(response.status === 204 ? undefined : await response.text());
 }
 
+// Source imports must reach Vite's JSON transform. Offline files go to the
+// static mounts below, not through dictionary lookup a second time.
+export function isLocalDictionaryJson(pathname: string): boolean {
+  return (
+    pathname.endsWith(".json") &&
+    !pathname.startsWith("/src/") &&
+    !pathname.startsWith("/api/stroke-json/") &&
+    !pathname.startsWith("/api/cns/") &&
+    !localStaticMounts.some(({ prefix }) => pathname.startsWith(prefix)) &&
+    !servedFromPublicDir(pathname)
+  );
+}
+
 /**
  * Serve /api/*.json from local data/dictionary/ during `vp run dev`,
  * dispatching through the same handlers as worker/index.ts:
@@ -281,11 +294,7 @@ async function serveLocalDictionaryApi(
     await pipeWebResponse(await handleListAPI(request, url, localDictionaryEnv), res);
     return true;
   }
-  if (
-    pathname.endsWith(".json") &&
-    !pathname.startsWith("/api/stroke-json/") &&
-    !pathname.startsWith("/api/cns/")
-  ) {
+  if (isLocalDictionaryJson(pathname)) {
     const response = await handleDictionaryAPI(request, url, localDictionaryEnv);
     if (!response) return false;
     await pipeWebResponse(response, res);
@@ -377,10 +386,13 @@ function localDataAssetsPlugin(): Plugin {
           return;
         }
 
-        const rawRelativePath = decodeURIComponent(pathname.slice(mount.prefix.length)).replace(
-          /^\/+/,
-          "",
-        );
+        const decoded = tryDecodeURIComponent(pathname.slice(mount.prefix.length));
+        if (decoded === null) {
+          res.statusCode = 400;
+          res.end("Bad Request");
+          return;
+        }
+        const rawRelativePath = decoded.replace(/^\/+/, "");
         const normalizedRelativePath = path.posix.normalize(rawRelativePath);
         if (
           normalizedRelativePath.length === 0 ||

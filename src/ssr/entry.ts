@@ -1,6 +1,7 @@
 import type { DictionaryAPIResponse } from "../api/handleDictionaryAPI";
 import { buildDictionaryPathname, type DictionaryLang } from "../utils/dictionary-route";
 import { sanitizeDictionaryHtml } from "../utils/sanitize-dictionary-html";
+import { gifFieldHtml } from "../utils/gif-markup";
 import { escapeHeadContent } from "./head";
 
 const SOURCES = {
@@ -23,9 +24,16 @@ function corpusHtml(value: unknown): string {
   return typeof value === "string" ? sanitizeDictionaryHtml(value, "crawlable") : "";
 }
 
-function renderItems(value: unknown, tag: "div" | "blockquote", prefix = ""): string {
+function renderItems(
+  value: unknown,
+  tag: "div" | "blockquote",
+  prefix = "",
+  gifs?: unknown,
+): string {
   return (Array.isArray(value) ? value : [value])
-    .map(corpusHtml)
+    .map((item, index) =>
+      gifs && typeof item === "string" ? gifFieldHtml(item, gifs, index, true) : corpusHtml(item),
+    )
     .filter(Boolean)
     .map(
       (content) =>
@@ -41,7 +49,11 @@ function renderDefinition(definition: Record<string, unknown>): string {
   const { type, def, example, quote, link, synonyms, antonyms } = definition;
   const partOfSpeech = corpusHtml(type);
   const label = partOfSpeech ? `<b>${partOfSpeech}</b> ` : "";
-  return `<li>${label}${corpusHtml(def)}${renderItems(example, "blockquote")}${renderItems(quote, "blockquote")}${renderItems(link, "div")}${renderItems(synonyms, "div", "似：")}${renderItems(antonyms, "div", "反：")}</li>`;
+  const body =
+    definition.gifMarkers && typeof def === "string"
+      ? gifFieldHtml(def, definition.gifMarkers, undefined, true)
+      : corpusHtml(def);
+  return `<li>${label}${body}${renderItems(example, "blockquote")}${renderItems(quote, "blockquote", "", definition.gifMarkers)}${renderItems(link, "div")}${renderItems(synonyms, "div", "似：")}${renderItems(antonyms, "div", "反：")}</li>`;
 }
 
 function renderHeteronym(heteronym: Record<string, unknown>): string {

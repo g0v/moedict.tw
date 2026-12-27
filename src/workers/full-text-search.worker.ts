@@ -22,11 +22,13 @@ interface RankedSearchResult {
 
 interface WarmupMessage {
   type: "warmup";
+  offline: boolean;
   lang: Lang;
 }
 
 interface SearchMessage {
   type: "search";
+  offline: boolean;
   lang: Lang;
   query: string;
   limit: number;
@@ -46,7 +48,7 @@ const SEARCH_OPTIONS: IFuseOptions<SearchDoc> = {
   ],
 };
 
-const searchStatePromises = new Map<Lang, Promise<SearchState>>();
+const searchStatePromises = new Map<string, Promise<SearchState>>();
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -151,24 +153,12 @@ function buildSnippet(result: FuseResult<SearchDoc>): string {
   return trimSnippet(content, matchStart - 18, matchEnd + 42);
 }
 
-async function loadSearchState(lang: Lang): Promise<SearchState> {
-  // Try /api/ path first (Cloudflare Worker).
-  // In Capacitor iOS, fetch() throws TypeError("Load failed") for
-  // non-existent paths, so we catch and fall back to the direct path.
-  let response: Response;
-  try {
-    response = await fetch(`/api/search-index/${lang}.json`, {
-      headers: { Accept: "application/json" },
-    });
-  } catch {
-    response = null!;
-  }
-
-  if (!response?.ok) {
-    response = await fetch(`/search-index/${lang}.json`, {
-      headers: { Accept: "application/json" },
-    });
-  }
+async function loadSearchState(lang: Lang, offline: boolean): Promise<SearchState> {
+  // A dedicated worker cannot use window's Capacitor bridge or fetch override.
+  const path = `/search-index/${lang}.json`;
+  const headers = { Accept: "application/json" };
+  const remote = offline ? null : await fetch(`/api${path}`, { headers }).catch(() => null);
+  const response = remote?.ok ? remote : await fetch(path, { headers });
 
   if (!response.ok) {
     throw new Error(`全文索引讀取失敗：${response.status}`);
@@ -180,18 +170,19 @@ async function loadSearchState(lang: Lang): Promise<SearchState> {
   };
 }
 
-function getSearchState(lang: Lang): Promise<SearchState> {
-  const cached = searchStatePromises.get(lang);
+function getSearchState({ lang, offline }: WorkerMessage): Promise<SearchState> {
+  const key = `${offline ? "offline" : "web"}:${lang}`;
+  const cached = searchStatePromises.get(key);
   if (cached) {
     return cached;
   }
 
-  const pending = loadSearchState(lang).catch((error) => {
-    searchStatePromises.delete(lang);
+  const pending = loadSearchState(lang, offline).catch((error) => {
+    searchStatePromises.delete(key);
     throw error;
   });
 
-  searchStatePromises.set(lang, pending);
+  searchStatePromises.set(key, pending);
   return pending;
 }
 
@@ -199,7 +190,7 @@ self.addEventListener("message", async (event: MessageEvent<WorkerMessage>) => {
   const message = event.data;
 
   try {
-    const state = await getSearchState(message.lang);
+    const state = await getSearchState(message);
 
     if (message.type === "warmup") {
       self.postMessage({ type: "ready", lang: message.lang });

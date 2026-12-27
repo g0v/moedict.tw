@@ -1,10 +1,15 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { decodeGifMarkers } from "../src/api/gif-markers.ts";
 
 const ROOT_DIR = path.resolve(import.meta.dirname, "..");
 const SOURCE_ROOT = path.join(ROOT_DIR, "data", "dictionary");
 const OUTPUT_ROOT = path.join(ROOT_DIR, "data", "dictionary", "search-index");
 const LEGACY_PUBLIC_OUTPUT_ROOT = path.join(ROOT_DIR, "public", "search-index");
+const lookupPath = path.join(ROOT_DIR, "src/generated/gif-markers.json");
+const { rows } = JSON.parse(await fs.readFile(lookupPath, "utf8"));
+const reviewed = new Set(rows.map(({ lang, title }) => `${lang}/${title}`));
 
 const LANG_SOURCE_DIRS = {
   a: "pack",
@@ -91,12 +96,35 @@ async function getBucketFiles(dirPath) {
 }
 
 async function getLatestSourceMtime(sourceDir, files) {
+  const inputs = [
+    lookupPath,
+    fileURLToPath(import.meta.url),
+    path.join(ROOT_DIR, "src/api/gif-markers.ts"),
+    ...files.map((file) => path.join(sourceDir, file)),
+  ];
   let latest = 0;
-  for (const file of files) {
-    const stat = await fs.stat(path.join(sourceDir, file));
+  for (const file of inputs) {
+    const stat = await fs.stat(file);
     latest = Math.max(latest, stat.mtimeMs);
   }
   return latest;
+}
+
+function searchStrings(entry, lang, title) {
+  if (!reviewed.has(`${lang}/${title}`)) return collectSearchStrings(entry);
+  const decoded = decodeGifMarkers(entry, { lang, title }, rows);
+  const strings = collectSearchStrings(decoded);
+  // Do not expand full-text search to unrelated quotations. Only add the
+  // lines whose GIFs acquired an approved semantic spelling.
+  for (const [i, reading] of decoded.h.entries()) {
+    for (const [j, definition] of reading.d.entries()) {
+      const original = entry.h[i].d[j];
+      for (const [k, quote] of (definition.q ?? []).entries()) {
+        if (quote !== original.q[k]) strings.push(normalizeSearchText(quote));
+      }
+    }
+  }
+  return strings;
 }
 
 async function shouldRebuild(outputPath, sourceDir, files) {
@@ -134,7 +162,7 @@ async function buildLangIndex(lang, sourceDirName) {
     for (const [packedKey, entry] of Object.entries(bucket)) {
       const title = normalizeSearchText(decodePackedKey(packedKey));
       const content = dedupeStrings(
-        collectSearchStrings(entry).filter((part) => part !== title),
+        searchStrings(entry, lang, title).filter((part) => part !== title),
       ).join(" ");
       items.push({ t: title, c: content });
     }

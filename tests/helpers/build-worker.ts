@@ -29,6 +29,7 @@ function sourceNewerThanOutput(): boolean {
   };
 
   const srcMtime = Math.max(
+    statSync(path.join(REPO_ROOT, "src/generated/gif-markers.json")).mtimeMs,
     walk(path.join(REPO_ROOT, "worker")),
     walk(path.join(REPO_ROOT, "src", "api")),
     walk(path.join(REPO_ROOT, "src", "ssr")),

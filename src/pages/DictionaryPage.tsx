@@ -45,10 +45,13 @@ import { TitlePronunciation } from "../components/TitlePronunciation";
 import { dedupeHeteronyms } from "../utils/heteronym-dedup";
 import { sortHeteronymsBySubstitutionReading } from "../utils/heteronym-order";
 import { sanitizeDictionaryHtml } from "../utils/sanitize-dictionary-html";
+import { gifFieldHtml, originalGifs } from "../utils/gif-markup";
+import { OriginalGlyphDialog } from "../components/OriginalGlyphDialog";
 
 export type DictionaryLang = "a" | "t" | "h" | "c";
 
 interface Definition {
+  gifMarkers?: unknown;
   type?: string;
   def?: string;
   example?: string[] | string;
@@ -630,6 +633,7 @@ function serializeDefinitionText(container: HTMLElement): string {
 
 export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPageProps) {
   const navigate = useNavigate();
+  const [glyphInfo, setGlyphInfo] = useState<{ marker: string; line: string } | null>(null);
   const { pathname } = useLocation();
   const touchAnchorStartAtRef = useRef<number | null>(null);
   const suppressAnchorClickUntilRef = useRef(0);
@@ -938,6 +942,21 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
     if (!(target instanceof HTMLElement)) return;
     const anchor = target.closest("a");
     if (!anchor) return;
+    if (anchor.classList.contains("moe-gif")) {
+      if (hasActiveSelection() || Date.now() < suppressAnchorClickUntilRef.current) {
+        event.preventDefault();
+        return;
+      }
+      const glyph = [...originalGifs.values()].find((item) => item.source === anchor.href);
+      if (glyph) {
+        event.preventDefault();
+        setGlyphInfo({
+          marker: glyph.marker,
+          line: anchor.closest(".quote, .def")?.textContent || glyph.text,
+        });
+      }
+      return;
+    }
     const isLookupAnchor = isContentLookupAnchor(anchor);
     if (
       isLookupAnchor &&
@@ -1046,6 +1065,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
     >
       {/* 筆順動畫區域（同原 index.html #strokes 位於 .results 頂部） */}
       <StrokeAnimation title={title} visible={strokesVisible} lang={lang} />
+      {glyphInfo && <OriginalGlyphDialog {...glyphInfo} onClose={() => setGlyphInfo(null)} />}
 
       {displayHeteronyms.map((heteronym, idx) => {
         const pronunAudioId = heteronym.audio_id || (lang === "t" ? heteronym.id : undefined);
@@ -1399,7 +1419,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
                               <span
                                 className="def"
                                 dangerouslySetInnerHTML={{
-                                  __html: sanitizeDictionaryHtml(mainDef),
+                                  __html: gifFieldHtml(mainDef, def.gifMarkers),
                                 }}
                               />
                             </p>
@@ -1448,7 +1468,9 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
                                 <div
                                   key={`quote-${quoteIdx}`}
                                   className="quote"
-                                  dangerouslySetInnerHTML={{ __html: sanitizeDictionaryHtml(text) }}
+                                  dangerouslySetInnerHTML={{
+                                    __html: gifFieldHtml(text, def.gifMarkers, quoteIdx),
+                                  }}
                                 />
                               );
                             }

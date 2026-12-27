@@ -16,9 +16,10 @@ Purpose
   Render MOE's own plane-15 Supplementary Private Use Area (U+F0000–FFFFF)
   variant headwords — 110 single-char PUA titles in the dictionary
   (e.g. U+F0009 = 「丑」的異體字). No shipped EduKai / 全字庫 web face
-  covers these codepoints. The @font-face is scoped with
-  `unicode-range: U+F0000-FFFFF` so the browser only fetches this 9.17 MiB
-  file when a PUA codepoint is actually on the page.
+  covers these codepoints. A second CSS face covers 110 plane-2 Mandarin
+  headwords (e.g. U+2000D) absent from MOEDICT.woff2. Both faces enumerate
+  exact codepoints in src/index.css, so ordinary BMP text does not cause a
+  download of this 9.17 MiB file. Both use the same unmodified WOFF.
 
 License status — UNCONFIRMED (read carefully)
   MOE publishes the 重編國語辭典修訂本 dictionary CONTENT under
