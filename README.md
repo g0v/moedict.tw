@@ -214,6 +214,20 @@ bun run deploy:rollback -- <known-good-version-uuid>
 
 建議更新順序可先從 `moedict-data`（原始/整理資料）→ `moedict-process`（資料轉換流程）→ `moedict-webkit`（前端與打包整合）開始檢查。
 
+### GIF 缺字標記
+
+`data/sources/gif-markers.json` 是 `moedict-process/data/gif-markers.json` 的離線快照，只供測試，不隨字典上傳。
+更新時先在上游核實出處、跑過證明，再原樣同步清冊。`verified` 才能在顯示層換字，`unresolved` 保留標記；
+不要從檔名猜碼位，也不要為了通過測試改寫 pack。
+
+```bash
+vp test run --project unit tests/unit/gif-markers.test.ts
+```
+
+這項測試隨 CI 的 `test:unit` 執行。它掃描四本辭典，按語言、詞目、欄位和出現次數核對清冊，重複標記也分開計算。
+每個含標記的詞條都會用原文和遮住標記的對照組各呼叫一次 API，再依清冊比對完整回應。
+`/api/` 只允許核准的替換；語言相容路由與華語的 `/raw/`、`/uni/`、`/pua/` 必須保留原標記。
+
 ## 自動測試
 
 ```bash
