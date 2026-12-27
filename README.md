@@ -216,15 +216,22 @@ bun run deploy:rollback -- <known-good-version-uuid>
 
 ### GIF 缺字標記
 
-`data/sources/gif-markers.json` 是 `moedict-process/data/gif-markers.json` 的離線快照，只供測試，不隨字典上傳。
-更新時先在上游核實出處、跑過證明，再原樣同步清冊。`verified` 才能在顯示層換字，`unresolved` 保留標記；
-不要從檔名猜碼位，也不要為了通過測試改寫 pack。
+`data/sources/gif-markers.json` 是 `moedict-process/data/gif-markers.json` 的離線快照。它和本站逐處核准的
+`data/sources/gif-approvals.json` 只供建置與測試，不隨字典上傳。不要從檔名猜碼位，也不要改寫 pack。
+
+1. 先在上游核實出處、跑過證明，再原樣同步清冊。只有 `verified` 可核准；`unresolved` 保留標記。
+2. 每個核准位置各列一筆，抄錄清冊的標記、字形與來源，指定語言、詞目、讀音和欄位（`q` 引文或 `f` 釋義）。
+   `text` 是該欄的完整原句，只移除反引號與 `~` 連結標記。`position` 從這一句的第 0 個 GIF 標記起算，
+   包含未核准的標記。即使同一檔名在同一句出現兩次，核准一處也不會連帶核准另一處。
+3. 重建查表並連同兩份來源檔提交。`vp run dev` 和 `vp run build` 會自動產生 `src/generated/gif-markers.json`；
+   離線 App 從子模組直接使用已提交的版本，不需安裝證明工具。
 
 ```bash
-vp test run --project unit tests/unit/gif-markers.test.ts
+vp run build-gif-markers
+vp test run --project unit tests/unit/gif-marker
 ```
 
-這項測試隨 CI 的 `test:unit` 執行。它掃描四本辭典，按語言、詞目、欄位和出現次數核對清冊，重複標記也分開計算。
+這組測試隨 CI 的 `test:unit` 執行。它掃描四本辭典，按語言、詞目、欄位和出現次數核對清冊，重複標記也分開計算。
 每個含標記的詞條都會用原文和遮住標記的對照組各呼叫一次 API，再依清冊比對完整回應。
 `/api/` 只允許核准的替換；語言相容路由與華語的 `/raw/`、`/uni/`、`/pua/` 必須保留原標記。
 

@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "generate-c-index": "node commands/generateCIndex.js",
-    "predev": "vp run build-search-index && vp run build-pinyin-lookup",
-    "prebuild": "vp run build-search-index && vp run build-pinyin-lookup",
+    "predev": "vp run build-gif-markers && vp run build-search-index && vp run build-pinyin-lookup",
+    "prebuild": "vp run build-gif-markers && vp run build-search-index && vp run build-pinyin-lookup",
+    "build-gif-markers": "node scripts/build-gif-markers.mjs",
     "build-search-index": "node scripts/build-search-index.mjs",
     "build-pinyin-lookup": "node scripts/build-pinyin-lookup.mjs",
     "build-reader-formats": "node scripts/build-reader-formats.mjs",

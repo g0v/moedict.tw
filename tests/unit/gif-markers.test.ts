@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import approvals from "../../data/sources/gif-approvals.json";
 import inventory from "../../data/sources/gif-markers.json";
 import { handleDictionaryAPI } from "../../src/api/handleDictionaryAPI";
 import {
@@ -17,17 +18,30 @@ interface MarkedEntry {
   readonly title: string;
   readonly shard: string;
   readonly packed: string;
-  readonly hits: readonly { marker: string; field: string }[];
+  readonly hits: readonly {
+    marker: string;
+    field: string;
+    reading: string;
+    text: string;
+    position: number;
+  }[];
 }
 
 // Keep the containing field through arrays (q), including repeated markers in one quote.
-function findMarkers(value: unknown, field = ""): MarkedEntry["hits"] {
+function findMarkers(value: unknown, field = "", reading = ""): MarkedEntry["hits"] {
   if (typeof value === "string") {
-    return Array.from(value.matchAll(markerPattern), ([marker]) => ({ marker, field }));
+    return Array.from(value.matchAll(markerPattern), ([marker], position) => ({
+      marker,
+      field,
+      reading,
+      text: value.replace(/[`~]/g, ""),
+      position,
+    }));
   }
-  if (Array.isArray(value)) return value.flatMap((item) => findMarkers(item, field));
+  if (Array.isArray(value)) return value.flatMap((item) => findMarkers(item, field, reading));
   if (!value || typeof value !== "object") return [];
-  return Object.entries(value).flatMap(([key, item]) => findMarkers(item, key));
+  const pronunciation = "b" in value && typeof value.b === "string" ? value.b : reading;
+  return Object.entries(value).flatMap(([key, item]) => findMarkers(item, key, pronunciation));
 }
 
 function scanPacks(): MarkedEntry[] {
@@ -81,10 +95,13 @@ function liQuotes(body: string) {
 
 describe("GIF marker inventory and dictionary responses (#204)", () => {
   const entries = scanPacks();
-  const approved = new Map<string, string>();
-  for (const row of inventory.markers) {
-    if (row.status === "verified" && row.glyph) approved.set(row.marker, row.glyph);
-  }
+  // Independent oracle: use the reviewed source records, never the generated runtime table.
+  const approved = new Map(
+    approvals.map(({ lang, title, field, reading, text, position, marker, glyph }) => [
+      JSON.stringify([lang, title, field, reading, text, position, marker]),
+      glyph,
+    ]),
+  );
 
   it("accounts for every occurrence in all four packs, including its field and multiplicity", () => {
     expect(inventory.version).toBe(1);
@@ -136,10 +153,11 @@ describe("GIF marker inventory and dictionary responses (#204)", () => {
       ]) {
         const control = await responseBody(path, shard, masked);
         let expected = control;
-        for (const [i, { marker }] of hits.entries()) {
+        for (const [i, { marker, field, reading, text, position }] of hits.entries()) {
           const placeholder = `MOEDICTGIF${i}END`;
           expect(control.split(placeholder), path).toHaveLength(2);
-          const visible = approved.get(marker) ?? marker.replace("&", "&amp;");
+          const key = JSON.stringify([lang, title, field, reading, text, position, marker]);
+          const visible = approved.get(key) ?? marker.replace("&", "&amp;");
           expected = expected.replace(placeholder, path === display ? visible : marker);
         }
         expect(await responseBody(path, shard, packed), path).toBe(expected);

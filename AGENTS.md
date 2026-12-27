@@ -68,12 +68,12 @@ Vite+ 管理 Bun（`bun.lock`）。指令見 [package.json](./package.json)，Vi
 vp install              # 安裝相依套件
 vp run dev              # 本機字典，無 Worker
 bun run dev:remote      # 真 Worker + 遠端 R2，需登入 Wrangler
-vp run build            # 重建索引、tsc -b、建置前端與 Worker
+vp run build            # 重建缺字查表與索引、tsc -b、建置前端與 Worker
 vp check                # Oxfmt、type-aware Oxlint、逐檔 TS 診斷
 vp run typecheck        # tsc -b --noEmit，專案參照的正式檢查
 ```
 
-用 `vp run dev`／`vp run build`。裸 `vp dev`／`vp build` 會跳過 `predev`／`prebuild` 的索引重建，後者還會漏掉 `tsc -b`。
+用 `vp run dev`／`vp run build`。裸 `vp dev`／`vp build` 會跳過 `predev`／`prebuild` 的缺字查表與索引重建，後者還會漏掉 `tsc -b`。
 
 ### 本機 dev 的兩種模式
 
@@ -199,6 +199,10 @@ LEGACY_CSS_BASELINE_REF=HEAD vp exec playwright test --project=chromium tests/e2
   寫回一律 **NFD**，由 `vp run check:data` 把關。只處理此欄，勿全域 normalize 詞目 key、釋義或其他欄位。
 
 ## 上游資料管線與現況
+
+GIF 缺字標記只在顯示層逐處核准。同步 `moedict-process` 清冊後，核對 `data/sources/gif-approvals.json` 的原文與位置，
+用 `vp run build-gif-markers` 重建並一併提交 `src/generated/gif-markers.json`（離線 App 直接引用本專案 `src/`）。
+不可用檔名推算碼位、全域替換或改 pack。更新與驗證見 [README](./README.md#gif-缺字標記)。
 
 台語 CSV 來自 `g0v/moedict-data-twblg/uni/`。`詞目總檔.csv` 屬性 2（無義項音讀）只追加到既有 ptck 詞條：
 `{T, d: [], reading?}`，不複製主編碼（前端會把 `_` 當音檔 ID）。**沒有 pack 的詞目只收在 `t/index.json`，禁止批次回填。**
