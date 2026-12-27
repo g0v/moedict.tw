@@ -1,0 +1,87 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "./_fixtures";
+import { waitForAppReady } from "./readiness";
+
+const citation = "《集韻．平聲．支韻》：「釃，以水䍤糟。」";
+
+test.describe("#204 釃的伺服器正文", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("ㄌㄧˊ 的《集韻》引文顯示䍤，水仍有可直接開啟的連結", async ({ page }) => {
+    await page.goto("/釃");
+    const reading = page.locator("main section").filter({ hasText: "ㄌㄧˊ" });
+    const quote = reading.locator("blockquote").filter({ hasText: "集韻" });
+    await expect(quote).toHaveText(citation);
+    await expect(quote.getByRole("link", { name: "水", exact: true })).toHaveAttribute(
+      "href",
+      `/${encodeURIComponent("水")}`,
+    );
+  });
+});
+
+test("#204 釃：React 接手後可複製完整引文並點選䍤前的水", async ({ page }) => {
+  await page.goto("/釃");
+  await waitForAppReady(page, "dictionary-lang");
+  const quote = page.locator('.entry[data-reading="lí"] .quote').filter({ hasText: "集韻" });
+  await expect(quote).toHaveText(citation);
+
+  await page.evaluate(() => {
+    let text = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          text = value;
+        },
+        readText: async () => text,
+      },
+    });
+  });
+  await page.getByRole("button", { name: "複製解釋" }).click();
+  await expect(page.locator(".entry-copy-status")).toHaveText("已複製");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(citation);
+  expect(copied).not.toContain("4364_.gif;");
+
+  await quote.getByRole("link", { name: "水", exact: true }).click();
+  await expect(page).toHaveURL(/\/%E6%B0%B4$/);
+  await expect(page.locator(".definition").first()).toContainText("無色無臭的液體");
+});
+
+test.describe("#204 手機版 Capacitor 離線查詞", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  for (const [word, bucket, text] of [
+    ["釃", 451, citation],
+    ["𠀍", 13, "「世」的異體字。"],
+  ] as const) {
+    test(`${word} 從本機 pack/${bucket}.txt 顯示完整文字`, async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "Capacitor", {
+          value: { isNative: true, getPlatform: () => "ios" },
+        });
+      });
+      await page.route("**/api/**", (route) => route.abort("failed"));
+      const pack = `pack/${bucket}.txt`;
+      for (const key of [pack, "a/index.json", "a/xref.json", "a/xref-by-id.json"]) {
+        await page.route(`/dictionary/${key}`, (route) =>
+          route.fulfill({
+            body: readFileSync(join(import.meta.dirname, "../../data/dictionary", key)),
+            contentType: "application/json; charset=utf-8",
+          }),
+        );
+      }
+
+      // The server sees only "/" and cannot bootstrap the entry from SSR.
+      const [response] = await Promise.all([
+        page.waitForResponse(`/dictionary/${pack}`),
+        page.goto(`/#${word}`),
+      ]);
+      expect(response.status()).toBe(200);
+      await waitForAppReady(page, "dictionary-lang");
+      await expect(page.locator("h1.title").first()).toContainText(word);
+      await expect(page.locator(".entry").getByText(text, { exact: true })).toBeVisible();
+    });
+  }
+});

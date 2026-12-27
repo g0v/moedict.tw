@@ -112,7 +112,8 @@ export function collectDictionaryFixtures(): FixtureEntry[] {
   }
 
   // #196: load both real buckets to verify the Mandarin miss and two-strait hit.
-  for (const key of ["pack/920.txt", "pcck/24.txt"]) {
+  // #204: 釃 and the 水 link next to the GIF marker in its 集韻 quotation.
+  for (const key of ["pack/920.txt", "pcck/24.txt", "pack/451.txt", "pack/52.txt"]) {
     entries.push({
       bucket: "DICTIONARY",
       key,
