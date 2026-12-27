@@ -14,7 +14,7 @@ import { sanitizeDictionaryHtml } from "../utils/sanitize-dictionary-html";
 import { getHingeSegmentAt } from "../utils/hinge";
 
 const ATTR = "data-radical-id";
-const RESULT_LINK_SELECTOR = ".result a[href]:not(.xref)";
+const RESULT_LINK_SELECTOR = ".result a[href]:not(.xref, .moe-gif, .glyph-info a)";
 const LOADING_HTML =
   '<div class="entry"><div class="entry-item"><div class="def">載入中…</div></div></div>';
 const EMPTY_HTML =

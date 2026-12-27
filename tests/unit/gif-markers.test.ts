@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import approvals from "../../data/sources/gif-approvals.json";
+import semantics from "../../data/sources/gif-semantics.json";
 import inventory from "../../data/sources/gif-markers.json";
 import { handleDictionaryAPI } from "../../src/api/handleDictionaryAPI";
+import { renderEntry } from "../../src/ssr/entry";
+import { gifFieldHtml } from "../../src/utils/gif-markup";
 import {
   buildDictionaryPathname,
   stripTags,
@@ -97,10 +99,12 @@ describe("GIF marker inventory and dictionary responses (#204)", () => {
   const entries = scanPacks();
   // Independent oracle: use the reviewed source records, never the generated runtime table.
   const approved = new Map(
-    approvals.map(({ lang, title, field, reading, text, position, marker, glyph }) => [
-      JSON.stringify([lang, title, field, reading, text, position, marker]),
-      glyph,
-    ]),
+    semantics.markers.flatMap(({ marker, text: glyph, occurrences }) =>
+      occurrences.map(
+        ({ lang, title, field, reading, text, position }) =>
+          [JSON.stringify([lang, title, field, reading, text, position, marker]), glyph] as const,
+      ),
+    ),
   );
 
   it("accounts for every occurrence in all four packs, including its field and multiplicity", () => {
@@ -124,6 +128,7 @@ describe("GIF marker inventory and dictionary responses (#204)", () => {
       hits.map(({ field, marker }) => JSON.stringify([lang, title, field, marker])),
     );
     expect(actual.sort()).toEqual(expected.sort());
+    expect(approved.size).toBe(actual.length);
   });
 
   it("keeps the verified 集韻 quotation under the ㄌㄧˊ reading of 釃", async () => {
@@ -136,6 +141,40 @@ describe("GIF marker inventory and dictionary responses (#204)", () => {
     const body = await responseBody("/api/釃.json", target.shard, target.packed);
     expect(liQuotes(raw)).toContain("《集韻．平聲．支韻》：「釃，以水&4364_.gif;糟。」");
     expect(liQuotes(body)).toContain("《集韻．平聲．支韻》：「釃，以水䍤糟。」");
+  });
+
+  it("never accepts an injected image or URL from a glyph annotation", () => {
+    const forged = {
+      marker: "&4364_.gif;",
+      field: "f",
+      offset: 1,
+      source: "javascript:bad()",
+      image: "data:text/html,unsafe",
+    };
+    const html = gifFieldHtml('&amp;䍤<img src="x">', [forged]);
+    expect(html).toContain("https://dict.revised.moe.edu.tw/char/4364_.gif");
+    expect(html).not.toMatch(/javascript:|unsafe|src="x"/);
+    expect(gifFieldHtml("&amp;錯", [forged])).toBe("&amp;錯");
+    expect(gifFieldHtml("一般", undefined)).toBe("一般");
+  });
+
+  it("indexes the semantic spelling, not the marker name or unrelated quotes", () => {
+    const docs: { t: string; c: string }[] = JSON.parse(
+      readFileSync(join(dictionary, "search-index/a.json"), "utf8"),
+    );
+    const index = new Map(docs.map(({ t, c }) => [t, c]));
+    for (const { title, hits } of entries) {
+      for (const { text } of hits) {
+        const plain = text.replace(markerPattern, (marker) => {
+          const image = semantics.markers.find((item) => item.marker === marker);
+          if (!image) throw new TypeError(marker);
+          return image.text;
+        });
+        expect(index.get(title), title).toContain(plain);
+        expect(index.get(title)).not.toContain("_.gif;");
+      }
+    }
+    expect(index.get("釃")).not.toContain("釃酒臨江");
   });
 
   for (const { lang, title, shard, packed, hits } of entries) {
@@ -160,7 +199,45 @@ describe("GIF marker inventory and dictionary responses (#204)", () => {
           const visible = approved.get(key) ?? marker.replace("&", "&amp;");
           expected = expected.replace(placeholder, path === display ? visible : marker);
         }
-        expect(await responseBody(path, shard, packed), path).toBe(expected);
+        const response = await responseBody(path, shard, packed);
+        if (path !== display) {
+          expect(response, path).toBe(expected);
+          continue;
+        }
+        // Compare the full original response shape separately from the new provenance.
+        const annotations: unknown[] = [];
+        const parsed: unknown = JSON.parse(response, (key, value) => {
+          if (key !== "gifMarkers") return value;
+          annotations.push(...value);
+          return undefined;
+        });
+        expect(parsed, path).toEqual(JSON.parse(expected));
+        expect(annotations).toHaveLength(hits.length);
+        const html = renderEntry(JSON.parse(response), { lang, text: title }, title);
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const images = [...doc.querySelectorAll("main .moe-gif img")];
+        expect(images).toHaveLength(hits.length);
+        for (const [i, image] of images.entries()) {
+          const original = semantics.markers.find((item) => item.marker === hits[i].marker);
+          expect(image.getAttribute("src")).toBe(original?.image);
+          expect(image.parentElement?.getAttribute("href")).toBe(original?.source);
+          expect(image.parentElement?.getAttribute("aria-label")).toBe(original?.text);
+          expect(image.parentElement?.textContent).toBe(original?.text);
+        }
+        for (const { marker, field, text: raw, position } of hits) {
+          const source = semantics.markers.find((row) => row.marker === marker);
+          expect(annotations).toContainEqual(
+            expect.objectContaining({
+              marker,
+              field,
+              raw,
+              position,
+              text: source?.text,
+              source: source?.source,
+              variantIds: source?.variantIds,
+            }),
+          );
+        }
       }
     });
   }

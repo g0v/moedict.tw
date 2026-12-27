@@ -1,11 +1,19 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import approvals from "../../data/sources/gif-approvals.json";
+import semantics from "../../data/sources/gif-semantics.json";
 import inventory from "../../data/sources/gif-markers.json";
-import { generateGifMarkers } from "../../scripts/build-gif-markers.mjs";
+import { buildGifLookup, generateGifMarkers } from "../../scripts/build-gif-markers.mjs";
 
 const marker = "&4364_.gif;";
+const approvals = semantics.markers.flatMap((item) =>
+  item.occurrences.map((row) => ({
+    ...row,
+    marker: item.marker,
+    glyph: item.text,
+    source: item.source,
+  })),
+);
 const pin = approvals.find(
   (item) =>
     item.marker === marker &&
@@ -23,6 +31,7 @@ const location = { lang: pin.lang, title: pin.title, field: pin.field };
 // Keep the real pack multiplicity, but isolate negative cases from unrelated approvals.
 const verified = {
   ...snapshot,
+  source,
   occurrences: snapshot.occurrences.filter(
     (item) => item.lang === pin.lang && item.title === pin.title && item.field === pin.field,
   ),
@@ -146,12 +155,29 @@ describe("per-occurrence GIF approvals", () => {
   });
 });
 
-it("ships a byte-fresh, evidence-free lookup for the source-only Capacitor build", () => {
+it("ships a byte-fresh lookup and one original image per marker for Capacitor", () => {
   const file = join(import.meta.dirname, "../../src/generated/gif-markers.json");
-  const generated = generateGifMarkers();
+  const generated = buildGifLookup();
   expect(readFileSync(file, "utf8")).toBe(generated);
   const expected = approvals.map(({ marker: _marker, source: _source, ...row }) => row);
-  const rows: unknown = JSON.parse(generated);
+  const { rows, images } = JSON.parse(generated);
   expect(rows).toHaveLength(expected.length);
   expect(rows).toEqual(expect.arrayContaining(expected));
+  expect(images).toEqual(
+    semantics.markers.map(({ occurrences: _occurrences, sha256: _sha256, ...image }) => image),
+  );
+});
+
+it.each([
+  { image: "data:image/gif;base64,AAAA" },
+  { source: "https://example.org/char/4364_.gif" },
+  { variantIds: ['"><script>'] },
+  { sha256: "0".repeat(64) },
+  { text: "甲乙" },
+  { occurrences: [] },
+])("refuses invalid original or metadata %j", (patch) => {
+  const [first, ...others] = semantics.markers;
+  expect(() =>
+    buildGifLookup({ version: 1, markers: [{ ...first, ...patch }, ...others] }),
+  ).toThrow();
 });

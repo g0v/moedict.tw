@@ -200,8 +200,8 @@ LEGACY_CSS_BASELINE_REF=HEAD vp exec playwright test --project=chromium tests/e2
 
 ## 上游資料管線與現況
 
-GIF 缺字標記只在顯示層逐處核准。同步 `moedict-process` 清冊後，核對 `data/sources/gif-approvals.json` 的原文與位置，
-用 `vp run build-gif-markers` 重建並一併提交 `src/generated/gif-markers.json`（離線 App 直接引用本專案 `src/`）。
+GIF 缺字標記保留原圖，文字只供語義用途。同步 `moedict-process` 的 `gif-markers.json`、`gif-semantics.json` 到 `data/sources/`，
+用 `vp run build-gif-markers`、`vp run build-search-index` 重建並一併提交 `src/generated/gif-markers.json` 和搜尋索引（離線 App 直接引用本專案 `src/`）。
 不可用檔名推算碼位、全域替換或改 pack。更新與驗證見 [README](./README.md#gif-缺字標記)。
 
 台語 CSV 來自 `g0v/moedict-data-twblg/uni/`。`詞目總檔.csv` 屬性 2（無義項音讀）只追加到既有 ptck 詞條：

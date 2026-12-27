@@ -567,7 +567,12 @@ export async function resolveDictionaryEntry(
   const result = await resolveBucketEntry(text, lang, env);
   if (result.kind !== "hit") return result;
   const { data, resolvedText } = result;
-  const display = decodeGifMarkers(data, { lang, title: resolvedText }, gifMarkers);
+  const display = decodeGifMarkers(
+    data,
+    { lang, title: resolvedText },
+    gifMarkers.rows,
+    gifMarkers.images,
+  );
   const entry = processDictionaryEntry(display, lang);
   entry.xrefs = await getCrossReferences(resolvedText, lang, env);
   entry.xrefsByHeteronym = await getCrossReferencesById(resolvedText, lang, env);

@@ -1,4 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -46,7 +48,7 @@ function indexInventory(inventory) {
         typeof row.glyph !== "string" ||
         !/^\p{Unified_Ideograph}$/u.test(row.glyph) ||
         typeof row.source !== "string" ||
-        !/^https:\/\/dict\.variants\.moe\.edu\.tw\/\S+$/.test(row.source)
+        !/^https:\/\/dict\.(variants|revised)\.moe\.edu\.tw\/\S+$/.test(row.source)
       ) {
         throw new TypeError(`Invalid glyph or evidence: ${marker}`);
       }
@@ -80,6 +82,9 @@ function checkPack(approval, entry, expectedCount) {
       }
       for (const raw of strings) {
         const plain = raw.replace(/[`~]/g, "");
+        if (!isDeepStrictEqual(raw.match(gifToken), plain.match(gifToken))) {
+          throw new TypeError(`Link splits a GIF marker: ${title}`);
+        }
         count += (plain.match(gifToken) ?? []).filter((token) => token === marker).length;
         if (b === reading && plain === text) matches++;
       }
@@ -98,11 +103,7 @@ function compareContexts(left, right) {
   return 0;
 }
 
-export function generateGifMarkers(
-  inventory = readJson("data/sources/gif-markers.json"),
-  approvals = readJson("data/sources/gif-approvals.json"),
-  loadEntry = readEntry,
-) {
+export function generateGifMarkers(inventory, approvals, loadEntry = readEntry) {
   const markers = indexInventory(inventory);
   if (!Array.isArray(approvals)) throw new TypeError("Invalid GIF approvals");
   const rows = [];
@@ -154,9 +155,61 @@ export function generateGifMarkers(
   return JSON.stringify(rows, null, 2) + "\n";
 }
 
+// The older inventory identifies source occurrences, not substitute spellings.
+// The reviewed semantic sidecar binds each occurrence to the Ministry's original GIF.
+export function buildGifLookup(
+  semantics = readJson("data/sources/gif-semantics.json"),
+  inventory = readJson("data/sources/gif-markers.json"),
+) {
+  const catalog = indexInventory(inventory);
+  if (semantics.version !== 1 || semantics.markers.length !== catalog.size) {
+    throw new TypeError("Incomplete GIF semantics");
+  }
+  const images = [];
+  const approvals = [];
+  function verifiedRow({ marker, text, variantIds, source, sha256, image, occurrences }) {
+    const row = catalog.get(marker);
+    const locations = occurrences.map(({ lang, title, field }) => ({ lang, title, field }));
+    if (
+      !row ||
+      !isDeepStrictEqual(locations, row.occurrences) ||
+      (row.glyph && row.glyph !== text)
+    ) {
+      throw new TypeError(`GIF inventory mismatch: ${marker}`);
+    }
+    const bytes = Buffer.from(image.slice("data:image/gif;base64,".length), "base64");
+    if (
+      !/^&[0-9a-f]+_\.gif;$/.test(marker) ||
+      source !== `https://dict.revised.moe.edu.tw/char/${marker.slice(1, -1)}` ||
+      image !== `data:image/gif;base64,${bytes.toString("base64")}` ||
+      !/^GIF8[79]a$/.test(bytes.toString("ascii", 0, 6)) ||
+      bytes.readUInt16LE(6) !== 20 ||
+      bytes.readUInt16LE(8) !== 20 ||
+      createHash("sha256").update(bytes).digest("hex") !== sha256 ||
+      !Array.isArray(variantIds) ||
+      !variantIds.every((id) => typeof id === "string" && /^[A-Z]\d{5}(-\d{3})?$/.test(id))
+    ) {
+      throw new TypeError(`Invalid original GIF or source: ${marker}`);
+    }
+    images.push({ marker, text, variantIds, source, image });
+    for (const anchor of occurrences) approvals.push({ ...anchor, marker, source, glyph: text });
+    return { ...row, status: "verified", source, glyph: text };
+  }
+  const markers = semantics.markers.map(verifiedRow);
+  const rows = JSON.parse(generateGifMarkers({ version: 1, markers }, approvals));
+  // Keep short ID lists on one line, like the project's JSON formatter.
+  return (
+    JSON.stringify({ rows, images }, null, 2).replace(
+      /"variantIds": \[([^\]]*)\]/g,
+      (_, ids) => `"variantIds": [${ids.replace(/\s/g, "").replaceAll(",", ", ")}]`,
+    ) + "\n"
+  );
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const output = generateGifMarkers();
+  const output = buildGifLookup();
   const dir = join(root, "src/generated");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "gif-markers.json"), output);
+  const file = join(dir, "gif-markers.json");
+  if (!existsSync(file) || readFileSync(file, "utf8") !== output) writeFileSync(file, output);
 }

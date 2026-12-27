@@ -216,24 +216,29 @@ bun run deploy:rollback -- <known-good-version-uuid>
 
 ### GIF 缺字標記
 
-`data/sources/gif-markers.json` 是 `moedict-process/data/gif-markers.json` 的離線快照。它和本站逐處核准的
-`data/sources/gif-approvals.json` 只供建置與測試，不隨字典上傳。不要從檔名猜碼位，也不要改寫 pack。
+華語原文中的 19 種 GIF 標記共出現 21 次。網頁和離線版顯示教育部原圖；點圖可查看來源、異體字號（如有）及朗讀該段。
+檢索、複製與螢幕閱讀器用的是核實過的語義文字，不代表原圖字形與正字相同。請勿從檔名猜碼位或改寫 pack。
 
-1. 先在上游核實出處、跑過證明，再原樣同步清冊。只有 `verified` 可核准；`unresolved` 保留標記。
-2. 每個核准位置各列一筆，抄錄清冊的標記、字形與來源，指定語言、詞目、讀音和欄位（`q` 引文或 `f` 釋義）。
-   `text` 是該欄的完整原句，只移除反引號與 `~` 連結標記。`position` 從這一句的第 0 個 GIF 標記起算，
-   包含未核准的標記。即使同一檔名在同一句出現兩次，核准一處也不會連帶核准另一處。
-3. 重建查表並連同兩份來源檔提交。`vp run dev` 和 `vp run build` 會自動產生 `src/generated/gif-markers.json`；
+1. 從 `moedict-process/data/` 同步 `gif-markers.json`（原標記清冊）和 `gif-semantics.json`（原圖、校驗碼、來源及逐處語義）
+   到 `data/sources/`。後者是語義依據，前者的 `unresolved` 表示不能直接把標記換成一般字。兩份檔案都不隨字典上傳。
+2. 原圖須保留教育部 GIF 原始位元組。每處各自核對語言、詞目、讀音、欄位（`q` 或 `f`）、去除連結標記後的整句，以及
+   `position`（從該句的第 0 個 GIF 起算）。原文有變就重新核實，不能連帶核准同名標記。
+3. 重建查表和全文索引，一併提交。`vp run dev` 和 `vp run build` 會自動產生 `src/generated/gif-markers.json`；
    離線 App 從子模組直接使用已提交的版本，不需安裝證明工具。
 
 ```bash
 vp run build-gif-markers
+vp run build-search-index
 vp test run --project unit tests/unit/gif-marker
 ```
 
 這組測試隨 CI 的 `test:unit` 執行。它掃描四本辭典，按語言、詞目、欄位和出現次數核對清冊，重複標記也分開計算。
 每個含標記的詞條都會用原文和遮住標記的對照組各呼叫一次 API，再依清冊比對完整回應。
-`/api/` 只允許核准的替換；語言相容路由與華語的 `/raw/`、`/uni/`、`/pua/` 必須保留原標記。
+`/api/` 的 `def`、`quote` 提供含詞條連結的語義文字。受影響的義項另附 `gifMarkers[]`：
+`raw` 保留含標記的完整原句、`marker` 是原標記、`field` 是 `f` 或 `q`、`quoteIndex` 是引文陣列序號，
+`position` 是原句中的 GIF 序位、`offset` 是移除連結後語義文字的 UTF-16 位移，皆從 0 起算。
+`text` 是語義用字，`source` 指向教育部原圖，無對應異體字號時 `variantIds` 為空陣列。
+語言相容路由與華語的 `/raw/`、`/uni/`、`/pua/` 均保留原標記。
 
 ## 自動測試
 

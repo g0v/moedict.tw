@@ -2,6 +2,123 @@
   line-height: 1.5;
 }
 
+/* The glyph is the original GIF. Keep a selectable, readable character in
+   normal flow under it, without duplicating the text in alt or the clipboard. */
+.result a.moe-gif,
+.entry-ssr a.moe-gif {
+  display: inline-block;
+  position: relative;
+  width: 1em;
+  text-align: center;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+
+a.moe-gif > img {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 1em;
+  height: 1em;
+  transform: translateY(-50%);
+  background: white;
+  pointer-events: none;
+}
+
+a.moe-gif > span {
+  opacity: 0;
+  user-select: text;
+}
+
+dialog.glyph-info {
+  box-sizing: border-box;
+  width: min(320px, 92vw);
+  padding: 16px 20px 20px;
+  border: 1px solid #8887;
+  border-radius: 14px;
+  color: var(--moe-text, #252525);
+  background: var(--moe-surface, #fff);
+  box-shadow: 0 8px 36px #0004;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+
+dialog.glyph-info::backdrop {
+  background: #0008;
+}
+
+.glyph-info header,
+.glyph-info-reading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.glyph-info header {
+  justify-content: space-between;
+}
+
+.glyph-info form {
+  margin: 0;
+}
+
+.glyph-info-reading {
+  margin: 8px 0;
+  padding-block: 16px;
+  border-block: 1px solid #8885;
+}
+
+.glyph-info-reading img {
+  background: white;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+.glyph-info-reading small {
+  color: var(--moe-text-secondary, #555);
+  font-size: 14px;
+}
+
+.glyph-info-reading div[lang] {
+  font: 32px/1.3 serif;
+}
+
+.result .glyph-info > a,
+.glyph-info button {
+  display: block;
+  min-height: 44px;
+  line-height: 44px;
+  color: inherit;
+}
+
+.result .glyph-info > a {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
+.glyph-info button {
+  min-width: 44px;
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #8882;
+  cursor: pointer;
+}
+
+.glyph-info > button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.glyph-info header button {
+  font-size: 24px;
+  background: none;
+}
+
 a {
   font-weight: 500;
   color: #646cff;

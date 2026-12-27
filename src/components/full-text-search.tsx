@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SvgIcon } from "./SvgIcon";
+import { isOfflineApp } from "../utils/offline-app";
 
 type Lang = "a" | "t" | "h" | "c";
 
@@ -123,7 +124,7 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
 
     setIsLoading(true);
     setErrorMessage("");
-    worker.postMessage({ type: "warmup", lang: currentLang });
+    worker.postMessage({ type: "warmup", lang: currentLang, offline: isOfflineApp() });
   }, [currentLang]);
 
   useEffect(() => {
@@ -229,6 +230,7 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
       worker.postMessage({
         type: "search",
         lang: currentLang,
+        offline: isOfflineApp(),
         query: trimmedQuery,
         limit: SEARCH_RESULT_LIMIT,
         requestId: latestRequestIdRef.current,

@@ -5,6 +5,24 @@ import { waitForAppReady } from "./readiness";
 
 const citation = "《集韻．平聲．支韻》：「釃，以水䍤糟。」";
 
+test("離線多語檢索直接讀本機索引，用原圖的語義找回詞條", async ({ page }) => {
+  const requests: string[] = [];
+  await page.addInitScript(() => Object.defineProperty(window, "Capacitor", { value: {} }));
+  await page.route("**/dictionary/pack/12.txt", (route) =>
+    route.fulfill({ path: "data/dictionary/pack/12.txt" }),
+  );
+  await page.route("**/search-index/a.json", (route) => {
+    requests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ path: "data/dictionary/search-index/a.json" });
+  });
+  await page.goto("/");
+  const input = page.locator(".fulltext-search-input:visible").first();
+  await input.fill("以水䍤糟");
+  const results = page.getByRole("listbox").filter({ hasText: "以水䍤糟" });
+  await expect(results).toContainText("釃");
+  expect(requests).toEqual(["/search-index/a.json"]);
+});
+
 test.describe("#204 釃的伺服器正文", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -13,6 +31,11 @@ test.describe("#204 釃的伺服器正文", () => {
     const reading = page.locator("main section").filter({ hasText: "ㄌㄧˊ" });
     const quote = reading.locator("blockquote").filter({ hasText: "集韻" });
     await expect(quote).toHaveText(citation);
+    await expect(quote.getByRole("link", { name: "䍤" })).toHaveAttribute(
+      "href",
+      "https://dict.revised.moe.edu.tw/char/4364_.gif",
+    );
+    await expect(quote.locator("img")).toHaveAttribute("src", /^data:image\/gif;base64,/);
     await expect(quote.getByRole("link", { name: "水", exact: true })).toHaveAttribute(
       "href",
       `/${encodeURIComponent("水")}`,
@@ -25,6 +48,29 @@ test("#204 釃：React 接手後可複製完整引文並點選䍤前的水", asy
   await waitForAppReady(page, "dictionary-lang");
   const quote = page.locator('.entry[data-reading="lí"] .quote').filter({ hasText: "集韻" });
   await expect(quote).toHaveText(citation);
+  const source = quote.getByRole("link", { name: "䍤" });
+  await expect(source).toHaveAttribute("aria-label", "䍤");
+  await source.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "教育部原字圖" });
+  await expect(dialog.getByRole("link", { name: /C10518/ })).toHaveAttribute(
+    "href",
+    "https://dict.variants.moe.edu.tw/search.jsp?ID=7&WORD=C10518&WORD=",
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(window.speechSynthesis, "speak", {
+      value: (utterance: SpeechSynthesisUtterance) => {
+        document.body.dataset.spoken = `${utterance.lang}:${utterance.text}`;
+      },
+    });
+  });
+  await dialog.getByRole("button", { name: "朗讀這一段" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", `zh-TW:${citation}`);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(source).toBeFocused();
+  await source.click();
+  await dialog.getByRole("button", { name: "關閉" }).click();
+  await expect(source).toBeFocused();
 
   await page.evaluate(() => {
     let text = "";
@@ -82,6 +128,11 @@ test.describe("#204 手機版 Capacitor 離線查詞", () => {
       await waitForAppReady(page, "dictionary-lang");
       await expect(page.locator("h1.title").first()).toContainText(word);
       await expect(page.locator(".entry").getByText(text, { exact: true })).toBeVisible();
+      if (word === "釃") {
+        const image = page.locator(".quote .moe-gif img");
+        await expect(image).toBeVisible();
+        expect(await image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(20);
+      }
       if (word === "𠀍") {
         // DOM text and clipboard content can be correct while Chrome draws a missing-glyph box.
         const rendered = await page
