@@ -628,6 +628,9 @@ function sanitizeHeteronymHtml(heteronym: Record<string, unknown>): Record<strin
 }
 
 function decodeLangPart(lang: DictionaryLang, part = ""): string {
+  // #204: 教育部《異體字字典》的「釃」引文確認此缺字為 䍤；其他標記不推定。
+  part = part.replaceAll("&4364_.gif;", "䍤");
+
   while (part.match(/"`辨~\u20DE&nbsp`似~\u20DE"[^}]*},{"f":"([^（]+)[^"]*"/)) {
     part = part.replace(
       /"`辨~\u20DE&nbsp`似~\u20DE"[^}]*},{"f":"([^（]+)[^"]*"/,
