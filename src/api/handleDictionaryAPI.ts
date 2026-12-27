@@ -1,5 +1,7 @@
 import { CACHE_CONTROL, dictTagsForLang } from "./cache";
+import { decodeGifMarkers } from "./gif-markers";
 import { readR2JsonCached } from "./r2-json-cache";
+import gifMarkers from "../generated/gif-markers.json";
 import { dedupeHeteronyms } from "../utils/heteronym-dedup";
 import { sanitizeDictionaryHtml } from "../utils/sanitize-dictionary-html";
 import {
@@ -565,7 +567,8 @@ export async function resolveDictionaryEntry(
   const result = await resolveBucketEntry(text, lang, env);
   if (result.kind !== "hit") return result;
   const { data, resolvedText } = result;
-  const entry = processDictionaryEntry(data, lang);
+  const display = decodeGifMarkers(data, { lang, title: resolvedText }, gifMarkers);
+  const entry = processDictionaryEntry(display, lang);
   entry.xrefs = await getCrossReferences(resolvedText, lang, env);
   entry.xrefsByHeteronym = await getCrossReferencesById(resolvedText, lang, env);
   return { kind: "hit", entry, resolvedText };
@@ -628,9 +631,6 @@ function sanitizeHeteronymHtml(heteronym: Record<string, unknown>): Record<strin
 }
 
 function decodeLangPart(lang: DictionaryLang, part = ""): string {
-  // #204: 教育部《異體字字典》的「釃」引文確認此缺字為 䍤；其他標記不推定。
-  part = part.replaceAll("&4364_.gif;", "䍤");
-
   while (part.match(/"`辨~\u20DE&nbsp`似~\u20DE"[^}]*},{"f":"([^（]+)[^"]*"/)) {
     part = part.replace(
       /"`辨~\u20DE&nbsp`似~\u20DE"[^}]*},{"f":"([^（]+)[^"]*"/,
