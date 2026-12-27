@@ -66,6 +66,27 @@ body {
     U+FDFB1, U+FFBAB, U+FFBAE, U+FFBBB, U+FFC82, U+FFD36, U+FFD70, U+FFD9B, U+FFDD0, U+FFF46;
 }
 
+/* Single-character Mandarin titles in plane 2 covered by Revised-Dict but
+   absent from MOEDICT.woff2 (a/index.json ∩ Revised-Dict − MOEDICT).
+   Reuse the original, unmodified file. Never fetch it for ordinary CJK. */
+@font-face {
+  font-family: "Moedict Supplementary";
+  src: url("/fonts/revised-dict.woff") format("woff");
+  font-display: swap;
+  unicode-range:
+    U+2000D, U+20015, U+20162, U+20338, U+206EC, U+207B0, U+20A1C, U+20A44, U+2136E, U+21396,
+    U+2153D, U+21997, U+21998, U+21A34, U+21BD7, U+21C1B, U+21C6E, U+221C1, U+2263B, U+22BCC,
+    U+22CCD, U+22E72, U+22F5F, U+233C2, U+235F3, U+236DF, U+23CDA, U+23EAF, U+24226, U+24661,
+    U+2473B, U+24C1E, U+24E04, U+24E05, U+2591A, U+25FC9, U+260B3, U+261BF, U+26280, U+26351,
+    U+264B1, U+2691E, U+26936, U+26951, U+269E1, U+26E05, U+26E61, U+27482, U+28082, U+284E4,
+    U+28530, U+28763, U+28A50, U+28B5B, U+28F7B, U+29517, U+29B6A, U+29BED, U+2A0E0, U+2A51B,
+    U+2AB72, U+2B0F5, U+2C2E9, U+2CC01, U+2F80F, U+2F81A, U+2F81D, U+2F81E, U+2F836, U+2F83F,
+    U+2F845, U+2F846, U+2F850, U+2F855, U+2F856, U+2F85E, U+2F862, U+2F865, U+2F86E, U+2F899,
+    U+2F8A6, U+2F8BA, U+2F8C0, U+2F8C5, U+2F8D2, U+2F8DF, U+2F8E5, U+2F8ED, U+2F8EF, U+2F8FC,
+    U+2F907, U+2F91B, U+2F936, U+2F95A, U+2F96C, U+2F970, U+2F97A, U+2F982, U+2F9A0, U+2F9A8,
+    U+2F9BA, U+2F9C1, U+2F9EA, U+2F9EB, U+2F9FE, U+2FA00, U+2FA0C, U+2FA0F, U+2FA15, U+2FA1C;
+}
+
 /* "MOEDICT Same-Origin" — same-origin alias for the MOEDICT title font.
    The app serves /assets/fonts/MOEDICT.woff2 (and .otf/.woff) through the
    same Worker origin, so these requests never require cross-origin R2 CORS
@@ -1174,6 +1195,7 @@ body[data-ruby-pref="zhuyin"] .result .entry .title {
     "楷體-繁",
     "文鼎ＰＬ新中楷",
     "cwText 楷書",
+    "Moedict Supplementary",
     cursive,
     serif,
     HanaMinA,

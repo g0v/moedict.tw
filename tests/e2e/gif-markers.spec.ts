@@ -82,6 +82,28 @@ test.describe("#204 手機版 Capacitor 離線查詞", () => {
       await waitForAppReady(page, "dictionary-lang");
       await expect(page.locator("h1.title").first()).toContainText(word);
       await expect(page.locator(".entry").getByText(text, { exact: true })).toBeVisible();
+      if (word === "𠀍") {
+        // DOM text and clipboard content can be correct while Chrome draws a missing-glyph box.
+        const rendered = await page
+          .locator("h1.title")
+          .first()
+          .evaluate(async (title, glyph) => {
+            await document.fonts.ready;
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 96;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("Canvas unavailable");
+            ctx.font = `64px ${getComputedStyle(title).fontFamily}`;
+            const raster = (value: string) => {
+              ctx.clearRect(0, 0, 96, 96);
+              ctx.fillText(value, 8, 72);
+              return canvas.toDataURL();
+            };
+            const pixels = raster(glyph);
+            return pixels !== raster("") && pixels !== raster("\u{10FFFF}");
+          }, word);
+        expect(rendered, "𠀍 must have visible ink distinct from a missing glyph").toBe(true);
+      }
     });
   }
 });

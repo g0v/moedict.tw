@@ -386,7 +386,7 @@ export function InlineStyles({ r2Endpoint, onReady }: InlineStylesProps) {
 			color: var(--moe-text, #333);
 			text-decoration: none;
 			font-weight: 400;
-			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Biaodian Pro Serif CNS", sans-serif;
+			font-family: "Moedict Supplementary", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Biaodian Pro Serif CNS", sans-serif;
 		}
 
 		.ui-autocomplete.search-results .ui-menu-item.is-status {
@@ -430,7 +430,7 @@ export function InlineStyles({ r2Endpoint, onReady }: InlineStylesProps) {
 			height: 1.8em;
 			box-sizing: border-box;
 			padding: 4px 8px;
-			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang TC", "Microsoft JhengHei", "Heiti TC", sans-serif;
+			font-family: "Moedict Supplementary", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang TC", "Microsoft JhengHei", "Heiti TC", sans-serif;
 		}
 
 		.query-box input.query::placeholder {
