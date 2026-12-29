@@ -94,8 +94,9 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
   const location = useLocation();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const latestRequestIdRef = useRef(0);
-  const readyLangsRef = useRef<Set<Lang>>(new Set());
   const debounceTimerRef = useRef<number | null>(null);
+  const [readyLangs, setReadyLangs] = useState<ReadonlySet<Lang>>(() => new Set());
+  const [searchRetry, setSearchRetry] = useState(0);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResultItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -103,7 +104,7 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const isLangReady = readyLangsRef.current.has(currentLang);
+  const isLangReady = readyLangs.has(currentLang);
 
   const openResult = useCallback(
     (result: SearchResultItem | undefined) => {
@@ -115,38 +116,33 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
   );
 
   const requestWarmup = useCallback(() => {
-    if (readyLangsRef.current.has(currentLang)) {
+    if (isLangReady) {
       return;
     }
 
     const worker = getSearchWorker();
     if (!worker) return;
 
-    setIsLoading(true);
     setErrorMessage("");
     worker.postMessage({ type: "warmup", lang: currentLang, offline: isOfflineApp() });
-  }, [currentLang]);
+  }, [currentLang, isLangReady]);
 
   useEffect(() => {
     const worker = getSearchWorker();
     if (!worker) return;
 
+    const markIndexReady = (lang: Lang) => {
+      setReadyLangs((ready) => (ready.has(lang) ? ready : new Set([...ready, lang])));
+    };
+
     const handleMessage = (event: MessageEvent<SearchWorkerMessage>) => {
       const message = event.data;
-
-      if (message.lang !== currentLang) {
-        if (message.type === "ready") {
-          readyLangsRef.current.add(message.lang);
-        }
-        return;
-      }
-
       if (message.type === "ready") {
-        readyLangsRef.current.add(message.lang);
-        setIsLoading(false);
-        setErrorMessage("");
+        markIndexReady(message.lang);
         return;
       }
+
+      if (message.lang !== currentLang) return;
 
       if (message.type === "error") {
         if (message.requestId && message.requestId !== latestRequestIdRef.current) {
@@ -164,6 +160,7 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
         return;
       }
 
+      markIndexReady(message.lang);
       setIsLoading(false);
       setErrorMessage("");
       setResults(message.results);
@@ -216,7 +213,7 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
       setResults([]);
       setActiveIndex(-1);
       setErrorMessage("");
-      setIsLoading(!isLangReady && isOpen);
+      setIsLoading(false);
       return;
     }
 
@@ -243,12 +240,15 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
         debounceTimerRef.current = null;
       }
     };
-  }, [currentLang, isLangReady, isOpen, query]);
+  }, [currentLang, isOpen, query, searchRetry]);
 
   const handleInputFocus = useCallback(() => {
     setIsOpen(true);
+    if (errorMessage && query.trim().length >= MIN_QUERY_LENGTH) {
+      setSearchRetry((retry) => retry + 1);
+    }
     requestWarmup();
-  }, [requestWarmup]);
+  }, [errorMessage, query, requestWarmup]);
 
   const handleInputKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
@@ -285,7 +285,7 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
   let panelContent: ReactNode = null;
   if (errorMessage) {
     panelContent = <div className="fulltext-search-status">{errorMessage}</div>;
-  } else if (!isLangReady && isLoading) {
+  } else if (!isLangReady) {
     panelContent = <div className="fulltext-search-status">載入全文索引中…</div>;
   } else if (query.trim().length < MIN_QUERY_LENGTH) {
     panelContent = <div className="fulltext-search-status">輸入至少 2 字開始全文檢索</div>;

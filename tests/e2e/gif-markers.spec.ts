@@ -23,6 +23,38 @@ test("離線多語檢索直接讀本機索引，用原圖的語義找回詞條",
   expect(requests).toEqual(["/search-index/a.json"]);
 });
 
+test("離線全文索引暫時失敗後，鍵盤重新聚焦會重試原查詢", async ({ page }) => {
+  let indexAvailable = false;
+  await page.addInitScript(() => Object.defineProperty(window, "Capacitor", { value: {} }));
+  await page.route("**/dictionary/pack/12.txt", (route) =>
+    route.fulfill({ path: "data/dictionary/pack/12.txt" }),
+  );
+  await page.route("/search-index/a.json", (route) =>
+    indexAvailable
+      ? route.fulfill({ json: [{ t: "釃", c: "以水䍤糟。" }] })
+      : route.fulfill({ status: 503 }),
+  );
+
+  await page.goto("/");
+  await waitForAppReady(page, "dictionary-lang");
+  const input = page.locator(".fulltext-search-input:visible").first();
+  const indexError = page.getByText("全文索引讀取失敗：503");
+  await input.focus();
+  await expect(indexError).toBeVisible();
+  await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/search-index/a.json"),
+    input.fill("以水䍤糟"),
+  ]);
+  await expect(indexError).toBeVisible();
+
+  indexAvailable = true;
+  await page.keyboard.press("Tab");
+  await expect(input).not.toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(input).toBeFocused();
+  await expect(page.getByRole("option", { name: /釃.*以水䍤糟/ })).toBeVisible();
+});
+
 test.describe("#204 釃的伺服器正文", () => {
   test.use({ javaScriptEnabled: false });
 

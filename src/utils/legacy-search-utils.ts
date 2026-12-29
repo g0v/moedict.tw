@@ -29,9 +29,6 @@ export function hasLegacyPatternOperators(keyword: string): boolean {
 
 function getPlainSearchPriorityNeedle(keyword: string): string | null {
   const normalizedKeyword = normalizeLegacySearchKeyword(keyword);
-  if (!normalizedKeyword.trim()) {
-    return null;
-  }
   if (normalizedKeyword !== normalizedKeyword.trim()) {
     return null;
   }
@@ -52,6 +49,11 @@ function buildLegacySearchMatcher(keyword: string): ((word: string) => boolean) 
   const anchorStart = /\s$/.test(normalizedKeyword) || /\^/.test(normalizedKeyword);
   const anchorEnd = /^\s/.test(normalizedKeyword) || /\$/.test(normalizedKeyword);
   const bareKeyword = normalizedKeyword.replace(/\^/g, "").replace(/\$/g, "").replace(/\s/g, "");
+
+  // Anchors and unrestricted wildcards alone would render the entire index as suggestions.
+  if (/^%*$/.test(bareKeyword)) {
+    return null;
+  }
 
   let source = "";
   for (const char of Array.from(bareKeyword)) {
