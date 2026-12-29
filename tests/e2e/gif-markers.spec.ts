@@ -16,6 +16,7 @@ test("離線多語檢索直接讀本機索引，用原圖的語義找回詞條",
     return route.fulfill({ path: "data/dictionary/search-index/a.json" });
   });
   await page.goto("/");
+  await waitForAppReady(page, "dictionary-lang");
   const input = page.locator(".fulltext-search-input:visible").first();
   await input.fill("以水䍤糟");
   const results = page.getByRole("listbox").filter({ hasText: "以水䍤糟" });
