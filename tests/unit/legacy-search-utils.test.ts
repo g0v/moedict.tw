@@ -43,6 +43,17 @@ describe("collectLegacyMatchedTerms", () => {
     expect(collectLegacyMatchedTerms(SAMPLE, "   ")).toEqual([]);
   });
 
+  it.each(["$", "%", "^", "*", "^%*$"])(
+    "does not list the entire dictionary for unconstrained query %s (#207)",
+    (keyword) => {
+      expect(collectLegacyMatchedTerms(SAMPLE, keyword)).toEqual([]);
+    },
+  );
+
+  it("keeps length-constrained patterns without literal characters", () => {
+    expect(collectLegacyMatchedTerms(SAMPLE, "??")).toEqual(["萌芽", "萌發", "發芽", "日月"]);
+  });
+
   it("plain keyword: exact then prefix then contains", () => {
     expect(collectLegacyMatchedTerms(SAMPLE, "萌")).toEqual(["萌", "萌芽", "萌發"]);
   });
@@ -90,19 +101,8 @@ describe("collectLegacyMatchedTerms", () => {
     vi.stubGlobal("RegExp", OriginalRegExp);
   });
 
-  it("covers the internal empty-priority fallback without changing public behavior", () => {
-    // Intentional monkey-patching of String.prototype.trim for unit tests.
-    // oxlint-disable-next-line typescript/unbound-method
-    const originalTrim = String.prototype.trim;
-    let trimmedSpacesCalls = 0;
-    vi.spyOn(String.prototype, "trim").mockImplementation(function mockedTrim(this: string) {
-      if (String(this) === "   ") {
-        trimmedSpacesCalls += 1;
-        return trimmedSpacesCalls === 1 ? "synthetic-non-empty" : "";
-      }
-      return originalTrim.call(this);
-    });
-
-    expect(collectLegacyMatchedTerms(SAMPLE, "   ")).toEqual([]);
+  it("ignores internal whitespace without changing plain search priority", () => {
+    const terms = ["正萌發", "萌發展", "萌發"];
+    expect(collectLegacyMatchedTerms(terms, "萌 發")).toEqual(["萌發", "萌發展", "正萌發"]);
   });
 });
