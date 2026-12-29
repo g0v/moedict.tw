@@ -143,7 +143,10 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
 
       if (message.type === "ready") {
         readyLangsRef.current.add(message.lang);
-        setIsLoading(false);
+        // A queued search still owns the loading state after warmup finishes.
+        if (debounceTimerRef.current === null) {
+          setIsLoading(false);
+        }
         setErrorMessage("");
         return;
       }
@@ -216,7 +219,7 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
       setResults([]);
       setActiveIndex(-1);
       setErrorMessage("");
-      setIsLoading(!isLangReady && isOpen);
+      setIsLoading(!readyLangsRef.current.has(currentLang) && isOpen);
       return;
     }
 
@@ -243,7 +246,7 @@ export function FullTextSearch({ currentLang }: FullTextSearchProps) {
         debounceTimerRef.current = null;
       }
     };
-  }, [currentLang, isLangReady, isOpen, query]);
+  }, [currentLang, isOpen, query]);
 
   const handleInputFocus = useCallback(() => {
     setIsOpen(true);
