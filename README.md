@@ -38,6 +38,12 @@
 查詢未收錄的字詞時，字圖頁提供整詞字圖與分段字圖，可用滑鼠或觸控描寫。
 重複出現的字各有獨立描寫區，筆跡不會寫到另一個同字；「清除描寫」會清空整詞及所有分段的筆跡。
 
+雙區域指示符組成的旗幟在整詞字圖中佔一格；鏤空描寫仍分開顯示兩個字母。
+旗圖取自 Twitter 與其他貢獻者的 [Twemoji](https://github.com/jdecked/twemoji/tree/50c7abfe6813680455781862f7b34305cd1eb9f5)
+（v16.0.1），依 [CC BY 4.0](./public/Twemoji-CC-BY-4.0.txt) 使用。SVG 原檔以 Base64 隨程式打包，
+繪圖時縮放後嵌入九宮格，不需即時向外部 CDN 請求。
+用 `node scripts/import-emoji-flags.mjs <twemoji-checkout>` 可從該版重建旗圖資料。
+
 ## 使用自己的 Cloudflare R2 開發（必看）
 
 本專案啟動前，**必須先將靜態資源與字典資料上傳到自己的 R2**。  

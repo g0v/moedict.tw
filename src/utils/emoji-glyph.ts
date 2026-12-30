@@ -1,5 +1,9 @@
 // Bump when Emoji PNG pixels change, to bypass older browser and edge copies.
-export const EMOJI_GLYPH_VERSION = "2";
+export const EMOJI_GLYPH_VERSION = "3";
+
+export function isRegionalFlag(text: string): boolean {
+  return /^\p{Regional_Indicator}{2}$/u.test(text);
+}
 
 // In the pictograph blocks, pictorial Emoji such as 👁 and 🌡 can be drawn
 // even without VS16. Restrict bare text-style matches to these blocks rather

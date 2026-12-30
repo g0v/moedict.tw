@@ -6,6 +6,7 @@ import { bucketOf } from "../api/handleDictionaryAPI";
 import { readR2JsonCached, type R2JsonSource } from "../api/r2-json-cache";
 import { isTauhuOoCodepoint } from "./tauhu-oo-ranges";
 import { hasEmojiGlyph } from "./emoji-glyph";
+import emojiFlagArt from "../generated/emoji-flags.json";
 import {
   cachedObjectText,
   cachedObjectBytes,
@@ -110,6 +111,7 @@ export const EMOJI_FONT_FILES = {
 } as const;
 type EmojiFont = keyof typeof EMOJI_FONT_FILES;
 const emojiFontCache = new WeakMap<object, Map<EmojiFont, Promise<Uint8Array | null>>>();
+const flagArt: Readonly<Partial<Record<string, string>>> = emojiFlagArt;
 
 function emojiFontForCell(cell: string): EmojiFont {
   // The Unifont subset fills this specific gap; do not let it override Noto glyphs.
@@ -262,12 +264,14 @@ export async function handleImageGeneration(
 
   try {
     const cells = glyphCells(cleanText);
-    const emojiFonts = new Set(cells.filter(hasEmojiGlyph).map(emojiFontForCell));
+    const emojiFonts = new Set(
+      cells.filter((cell) => hasEmojiGlyph(cell) && !flagArt[cell]).map(emojiFontForCell),
+    );
 
     const fontName = getFontName(fontParam);
     // Pure Emoji uses the bundled font regardless of the selected CJK font.
     const needsSelectedFont =
-      emojiFonts.size === 0 || cells.some((cell) => cell !== " " && !hasEmojiGlyph(cell));
+      !cells.some(hasEmojiGlyph) || cells.some((cell) => cell !== " " && !hasEmojiGlyph(cell));
     if (needsSelectedFont && !(await checkFontAvailability(fontName, env))) {
       // 如果字體不可用，返回純文字錯誤說明
       const errorMessage = `目前R2中尚無${fontName}字體，待更新`;
@@ -786,6 +790,14 @@ async function renderGlyphCardSvg(
     const x = margin + col * charWidth + charWidth / 2;
     const y = 10 + (padding + row) * cellSize + cellSize / 2;
 
+    const flag = flagArt[char];
+    if (flag) {
+      const size = 285;
+      textElements.push(
+        `<image x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" href="data:image/svg+xml;base64,${flag}"/>`,
+      );
+      continue;
+    }
     if (hasEmojiGlyph(char)) {
       const isUnifont = emojiFontForCell(char) === "unifont";
       const fontFamily = isUnifont ? "Unifont Upper" : "Noto Emoji";
