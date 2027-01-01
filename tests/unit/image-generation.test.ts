@@ -185,6 +185,42 @@ describe("getTwKaiShardKey", () => {
 });
 
 describe("generateTextSVGWithR2Fonts", () => {
+  it("renders the German flag as black, red and gold bands in one nine-grid cell", async () => {
+    await ensureResvgWasm();
+    const font = new Uint8Array(
+      fs.readFileSync(path.resolve(__dirname, "../../public/fonts/NotoEmoji.ttf")),
+    );
+    const { svg } = await generateTextSVGWithR2Fonts("🇩🇪", "kai", makeFontsEnv({}));
+    const renderer = new ResvgWasm(svg, { font: { fontBuffers: [font] } });
+    const png = renderer.render();
+    try {
+      const { width, height, pixels } = png;
+      expect([width, height]).toEqual([375, 375]);
+      const bands = [130, 185, 240].map((y) => {
+        const offset = (width * y + 187) * 4;
+        return Array.from(pixels.slice(offset, offset + 3));
+      });
+      expect(bands).toEqual([
+        [20, 20, 20],
+        [237, 31, 36],
+        [255, 205, 5],
+      ]);
+
+      // The flag is centred in the 360px nine-grid, which starts at y=10.
+      const rowsOf = (color: number[]) =>
+        Array.from({ length: height }, (_, y) => y).filter((y) => {
+          const offset = (width * y + 187) * 4;
+          return color.every((channel, i) => pixels[offset + i] === channel);
+        });
+      const top = rowsOf([20, 20, 20])[0];
+      const bottom = rowsOf([255, 205, 5]).at(-1)! + 1;
+      expect(Math.abs((top + bottom) / 2 - 190)).toBeLessThanOrEqual(1);
+    } finally {
+      png.free();
+      renderer.free();
+    }
+  });
+
   it.each([
     ["😀", "NotoEmoji.ttf"],
     ["👩‍💻", "NotoEmoji.ttf"],

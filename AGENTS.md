@@ -35,6 +35,9 @@
   字型隨 `SITE_ASSETS` 與版本化 R2 fallback 發版，不需另上傳字型桶。
   `🫩`（U+1FAE9）另外使用 GNU Unifont Upper 17.0.03 的單字子集
   `public/fonts/UnifontUpper-1FAE9.otf`；同目錄的 `UnifontUpper-1FAE9.OFL.txt` 記錄 SIL OFL 1.1、來源與分割方式。
+- 字圖國旗使用未修改的 Twemoji v16.0.1 SVG（**CC BY 4.0**，全文見 `public/Twemoji-CC-BY-4.0.txt`），
+  以 Base64 存於 `src/generated/emoji-flags.json`。須保留 README 的出處標示；勿手改 JSON，
+  更新用 `scripts/import-emoji-flags.mjs` 重建，並遞增 `EMOJI_GLYPH_VERSION`。
 
 ## 專案定位
 

@@ -5,7 +5,13 @@ import { fetchDictionaryEntry, type DictionaryLang } from "../utils/dictionary-c
 import { buildDictionaryPathname, stripLangPrefix } from "../utils/dictionary-route";
 import { formatBopomofo, formatPinyin } from "../utils/bopomofo-pinyin-utils";
 import { isOfflineApp } from "../utils/offline-app";
-import { EMOJI_GLYPH_VERSION, hasEmojiGlyph, isEmojiOnlyGlyphCard } from "../utils/emoji-glyph";
+import {
+  EMOJI_GLYPH_VERSION,
+  hasEmojiGlyph,
+  hasRegionalFlag,
+  isEmojiOnlyGlyphCard,
+  isRegionalLetter,
+} from "../utils/emoji-glyph";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function renderFormattedPhonetics(markup: string) {
@@ -444,6 +450,9 @@ export function CharacterImageView({
   const mergedTerms = useMemo(() => mergeEnglishTerms(terms), [terms]);
   const romanizeActive = romanize && lang !== "h";
   const mainImageSize = queryWord.length > 1 ? SEGMENT_IMAGE_SIZE : 240;
+  // Outside hollow mode the main image already shows whole flags, so drop only their letters.
+  const hideFlagLetters = !hollowMode && hasRegionalFlag(queryWord);
+  const allSegmentsHidden = hideFlagLetters && mergedTerms.every(isRegionalLetter);
 
   const handleFontChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = e.target.value;
@@ -798,6 +807,11 @@ export function CharacterImageView({
             opacity: .32;
           }
 
+          .charimg-result table.moetext:not(:has(tr:not([hidden]))),
+          .charimg-result table.moetext tr[hidden] {
+            display: none;
+          }
+
           /* audit-dark-contrast: table background is a fixed light #eee
              (never theme-aware — see the inline background: "#eee" style
              on the .moetext table below), but .charimg-caption text has no
@@ -999,7 +1013,7 @@ export function CharacterImageView({
                   dictionary={dictionary}
                 />
               ))}
-            {segmentsLoading ? (
+            {segmentsLoading && !allSegmentsHidden ? (
               <tr>
                 <td
                   colSpan={2}
@@ -1016,7 +1030,10 @@ export function CharacterImageView({
             ) : (
               // Repeated terms need separate row, canvas and drawing-state identities (#175).
               segments.map((segment, index) => (
-                <tr key={`${index}:${segment.part}`}>
+                <tr
+                  key={`${index}:${segment.part}`}
+                  hidden={hideFlagLetters && isRegionalLetter(segment.part)}
+                >
                   <td style={{ verticalAlign: "top", padding: 4 }}>
                     <div
                       className="charimg-practice-box"

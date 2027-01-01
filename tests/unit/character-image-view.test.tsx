@@ -189,6 +189,74 @@ describe("CharacterImage print button", () => {
   });
 });
 
+describe("CharacterImage flag letters", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
+    vi.spyOn(console, "error").mockImplementation((msg: unknown, ...rest: unknown[]) => {
+      if (typeof msg === "string" && msg.includes("not wrapped in act")) return;
+      console.warn(msg, ...rest);
+    });
+  });
+
+  afterEach(() => {
+    root.unmount();
+    container.remove();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function visibleSegments(): string[] {
+    return Array.from(container.querySelectorAll<HTMLImageElement>("img.charimg-glyph-segment"))
+      .filter((img) => !img.closest("tr")?.hidden)
+      .map((img) => img.alt);
+  }
+
+  it.each([
+    ["🇩🇪", []],
+    ["🇩🇪🇹🇼", []],
+    ["🇩🇪😀", ["😀"]],
+    ["國旗🇩🇪", ["國", "旗"]],
+    ["🇩", ["🇩"]],
+    ["國旗", ["國", "旗"]],
+  ])("with hollow mode off, %s lists %j", async (word, expected) => {
+    const terms = Array.from(word);
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <CharacterImageView
+            lang="a"
+            langTokenPrefix=""
+            queryWord={word}
+            terms={terms}
+            showOtherDictionaries={false}
+          />
+        </MemoryRouter>,
+      );
+    });
+    await vi.waitFor(() => expect(visibleSegments()).toEqual(terms));
+
+    const hollow = Array.from(container.querySelectorAll("label"))
+      .find((label) => label.textContent?.includes("鏤空描寫模式"))
+      ?.querySelector("input");
+    await act(async () => hollow?.click());
+    expect(visibleSegments()).toEqual(expected);
+
+    await act(async () => hollow?.click());
+    expect(visibleSegments()).toEqual(terms);
+  });
+});
+
 describe("GlyphImage offline fallback", () => {
   let container: HTMLDivElement;
   let root: Root;

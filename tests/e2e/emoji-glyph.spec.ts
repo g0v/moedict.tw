@@ -1,6 +1,6 @@
 import { expect, test } from "./_fixtures";
 
-for (const emoji of ["😀", "👁", "🫩"]) {
+for (const emoji of ["😀", "👁", "🫩", "🇩🇪"]) {
   test(`the 字圖 page for ${emoji} requests a versioned PNG and the direct URL serves PNG`, async ({
     page,
     request,
@@ -27,3 +27,31 @@ for (const emoji of ["😀", "👁", "🫩"]) {
     expect(png.headers()["cloudflare-cdn-cache-control"]).toBe("no-store");
   });
 }
+
+test("keeps both regional letters as separate hollow practice grids", async ({ page }) => {
+  await page.goto(`/${encodeURIComponent("🇩🇪")}`);
+
+  const glyphs = page.getByRole("img", { name: /^🇩$|^🇪$/u });
+  const hollowMode = page.getByLabel("鏤空描寫模式");
+  await expect(glyphs).toHaveCount(2);
+
+  await hollowMode.uncheck();
+  await expect(glyphs).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "🇩🇪", exact: true })).toBeVisible();
+
+  await hollowMode.check();
+  await expect(glyphs).toHaveCount(2);
+});
+
+test("hides only the flag letters when a flag is mixed with other glyphs", async ({ page }) => {
+  await page.goto(`/${encodeURIComponent("🇩🇪😀")}`);
+
+  const letters = page.getByRole("img", { name: /^🇩$|^🇪$/u });
+  const smile = page.getByRole("img", { name: "😀", exact: true });
+  await expect(letters).toHaveCount(2);
+  await expect(smile).toBeVisible();
+
+  await page.getByLabel("鏤空描寫模式").uncheck();
+  await expect(letters).toHaveCount(0);
+  await expect(smile).toBeVisible();
+});
