@@ -1,0 +1,36 @@
+# Dependabot has version updates but no security updates for Bun, so patched
+# releases arrive through these weekly PRs. It does not maintain the
+# `overrides` in package.json: run `bun audit` and bump those pins by hand.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Taipei
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 3
+    groups:
+      # The vite alias, vite-plus and Vitest pins must move together.
+      vite-plus:
+        patterns:
+          - vite
+          - vite-plus
+          - vitest
+          - "@vitest/*"
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Taipei
+    groups:
+      actions:
+        patterns:
+          - "*"

@@ -72,7 +72,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "happy-dom": "^21.0.4",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
@@ -84,20 +84,20 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "v8-to-istanbul": "^9.3.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
-    "vite-plus": "1.5.1",
-    "vitest": "5.1.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vite-plus": "1.12.0",
+    "vitest": "5.1.2",
     "wrangler": "4.110.0"
   },
   "overrides": {
-    "minimatch": "11.0.12",
+    "minimatch": "11.0.25",
     "qs": "6.17.2",
     "sharp": "0.35.6",
     "tinypool": "2.1.2",
     "undici": "7.30.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
-    "vitest": "5.1.0",
-    "ws": "8.23.2"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vitest": "5.1.2",
+    "ws": "8.23.4"
   },
   "devEngines": {
     "packageManager": {
