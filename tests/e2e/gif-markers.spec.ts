@@ -20,7 +20,8 @@ test("離線多語檢索直接讀本機索引，用原圖的語義找回詞條",
   const input = page.locator(".fulltext-search-input:visible").first();
   await input.fill("以水䍤糟");
   const results = page.getByRole("listbox").filter({ hasText: "以水䍤糟" });
-  await expect(results).toContainText("釃");
+  // The real index is 29 MB; loading and indexing it can exceed the default 5 s on a CI runner.
+  await expect(results).toContainText("釃", { timeout: 20_000 });
   expect(requests).toEqual(["/search-index/a.json"]);
 });
 
