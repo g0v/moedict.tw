@@ -793,8 +793,10 @@ async function renderGlyphCardSvg(
     const flag = flagArt[char];
     if (flag) {
       const size = 285;
+      // `y` is the centre of the 375px row; the nine-grid inside it is 360px tall.
+      const gridCenterY = y - (cellSize - gridSize) / 2;
       textElements.push(
-        `<image x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" href="data:image/svg+xml;base64,${flag}"/>`,
+        `<image x="${x - size / 2}" y="${gridCenterY - size / 2}" width="${size}" height="${size}" href="data:image/svg+xml;base64,${flag}"/>`,
       );
       continue;
     }

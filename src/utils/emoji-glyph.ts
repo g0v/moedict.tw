@@ -1,8 +1,13 @@
 // Bump when Emoji PNG pixels change, to bypass older browser and edge copies.
 export const EMOJI_GLYPH_VERSION = "3";
 
-export function isRegionalFlag(text: string): boolean {
-  return /^\p{Regional_Indicator}{2}$/u.test(text);
+export function hasRegionalFlag(text: string): boolean {
+  return /\p{Regional_Indicator}{2}/u.test(text);
+}
+
+/** One half of a regional flag, such as 🇩 in 🇩🇪. */
+export function isRegionalLetter(text: string): boolean {
+  return /^\p{Regional_Indicator}$/u.test(text);
 }
 
 // In the pictograph blocks, pictorial Emoji such as 👁 and 🌡 can be drawn

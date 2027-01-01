@@ -8,8 +8,9 @@ import { isOfflineApp } from "../utils/offline-app";
 import {
   EMOJI_GLYPH_VERSION,
   hasEmojiGlyph,
+  hasRegionalFlag,
   isEmojiOnlyGlyphCard,
-  isRegionalFlag,
+  isRegionalLetter,
 } from "../utils/emoji-glyph";
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -449,7 +450,9 @@ export function CharacterImageView({
   const mergedTerms = useMemo(() => mergeEnglishTerms(terms), [terms]);
   const romanizeActive = romanize && lang !== "h";
   const mainImageSize = queryWord.length > 1 ? SEGMENT_IMAGE_SIZE : 240;
-  const showPracticeSegments = hollowMode || !isRegionalFlag(queryWord);
+  // Outside hollow mode the main image already shows whole flags, so drop only their letters.
+  const hideFlagLetters = !hollowMode && hasRegionalFlag(queryWord);
+  const allSegmentsHidden = hideFlagLetters && mergedTerms.every(isRegionalLetter);
 
   const handleFontChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = e.target.value;
@@ -1010,7 +1013,7 @@ export function CharacterImageView({
                   dictionary={dictionary}
                 />
               ))}
-            {segmentsLoading && showPracticeSegments ? (
+            {segmentsLoading && !allSegmentsHidden ? (
               <tr>
                 <td
                   colSpan={2}
@@ -1027,7 +1030,10 @@ export function CharacterImageView({
             ) : (
               // Repeated terms need separate row, canvas and drawing-state identities (#175).
               segments.map((segment, index) => (
-                <tr key={`${index}:${segment.part}`} hidden={!showPracticeSegments}>
+                <tr
+                  key={`${index}:${segment.part}`}
+                  hidden={hideFlagLetters && isRegionalLetter(segment.part)}
+                >
                   <td style={{ verticalAlign: "top", padding: 4 }}>
                     <div
                       className="charimg-practice-box"

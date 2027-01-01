@@ -205,6 +205,16 @@ describe("generateTextSVGWithR2Fonts", () => {
         [237, 31, 36],
         [255, 205, 5],
       ]);
+
+      // The flag is centred in the 360px nine-grid, which starts at y=10.
+      const rowsOf = (color: number[]) =>
+        Array.from({ length: height }, (_, y) => y).filter((y) => {
+          const offset = (width * y + 187) * 4;
+          return color.every((channel, i) => pixels[offset + i] === channel);
+        });
+      const top = rowsOf([20, 20, 20])[0];
+      const bottom = rowsOf([255, 205, 5]).at(-1)! + 1;
+      expect(Math.abs((top + bottom) / 2 - 190)).toBeLessThanOrEqual(1);
     } finally {
       png.free();
       renderer.free();

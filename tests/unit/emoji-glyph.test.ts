@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
-import { isRegionalFlag } from "../../src/utils/emoji-glyph";
+import { hasRegionalFlag, isRegionalLetter } from "../../src/utils/emoji-glyph";
 
-describe("isRegionalFlag", () => {
-  it.each(["🇩🇪", "🇹🇼"])("recognizes the regional indicator pair %s", (text) => {
-    expect(isRegionalFlag(text)).toBe(true);
+describe("hasRegionalFlag", () => {
+  it.each(["🇩🇪", "🇹🇼", "🇩🇪🇹🇼", "🇩🇪😀", "國旗🇩🇪"])("finds a regional flag in %s", (text) => {
+    expect(hasRegionalFlag(text)).toBe(true);
   });
 
-  it.each(["🇩", "🇩🇪🇹", "🇩🇪🇹🇼", "國旗🇩🇪", "👩‍💻"])(
-    "does not treat %s as a single regional flag",
-    (text) => {
-      expect(isRegionalFlag(text)).toBe(false);
-    },
-  );
+  it.each(["", "🇩", "🇩 🇪", "😀", "👩‍💻", "DE"])("finds no regional flag in %j", (text) => {
+    expect(hasRegionalFlag(text)).toBe(false);
+  });
+});
+
+describe("isRegionalLetter", () => {
+  it("recognizes a lone regional indicator", () => {
+    expect(isRegionalLetter("🇩")).toBe(true);
+  });
+
+  it.each(["", "🇩🇪", "D", "😀", "旗"])("rejects %j", (text) => {
+    expect(isRegionalLetter(text)).toBe(false);
+  });
 });
