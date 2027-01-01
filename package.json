@@ -56,20 +56,20 @@
     "prepare": "vp config"
   },
   "dependencies": {
-    "@cf-wasm/resvg": "^0.1.24",
+    "@cf-wasm/resvg": "^0.5.1",
     "fuse.js": "^7.5.0",
     "htmlparser2": "12.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "7.18.5"
+    "react-router-dom": "7.18.8"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.44.0",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@stryker-mutator/core": "^9.6.1",
     "@stryker-mutator/vitest-runner": "^9.6.1",
     "@types/node": "^24.19.5",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/coverage-v8": "5.1.2",
@@ -78,16 +78,16 @@
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
     "miniflare": "^4.20260730.0",
-    "postcss": "^8.5.34",
+    "postcss": "^8.5.35",
     "stylelint": "^17.16.0",
     "stylelint-config-standard": "^40.0.0",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
     "v8-to-istanbul": "^9.3.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "1.12.0",
     "vitest": "5.1.2",
-    "wrangler": "4.110.0"
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "minimatch": "11.0.25",
