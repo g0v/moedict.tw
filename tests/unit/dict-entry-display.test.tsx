@@ -141,3 +141,22 @@ describe("外文翻譯的 CC-CEDICT 標記", () => {
     expect(french.textContent).toBe("haricot");
   });
 });
+
+describe("複製解釋包含音讀層的似／反", () => {
+  it.each(["t", "h"] as const)("lang=%s", async (lang) => {
+    await renderEntry(`似反複製${lang}`, lang, {
+      heteronyms: [
+        {
+          synonyms: "便衣,便衫",
+          antonyms: "制服",
+          definitions: [{ type: "名", def: "平常穿的衣服。" }],
+        },
+        { definitions: [{ type: "動", def: "第二個音讀。" }] },
+      ],
+    });
+
+    expect(await copyEntry()).toMatch(
+      /1\. 平常穿的衣服。\n\n似 ?便衣、便衫\n反 ?制服\n\n.*動\n1\. 第二個音讀。$/s,
+    );
+  });
+});

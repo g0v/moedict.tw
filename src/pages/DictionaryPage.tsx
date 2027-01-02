@@ -637,8 +637,14 @@ function serializeDefinitionText(container: HTMLElement): string {
         })
         .filter(Boolean)
         .join("\n\n");
+      // 台語、客語的似／反掛在音讀層，不在 .entry-item 裡。
+      const relatedWords = Array.from(
+        entryEl.querySelectorAll(":scope > .synonyms, :scope > .antonyms"),
+      )
+        .map((node) => visibleText(node).replace(/\s+/g, " ").trim())
+        .join("\n");
 
-      return [header, body].filter(Boolean).join("\n\n");
+      return [header, body, relatedWords].filter(Boolean).join("\n\n");
     })
     .filter(Boolean)
     .join("\n\n");
