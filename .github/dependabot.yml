@@ -20,6 +20,10 @@ updates:
           - vite-plus
           - vitest
           - "@vitest/*"
+      # Stryker's runner requires the exact same version as its core.
+      stryker:
+        patterns:
+          - "@stryker-mutator/*"
       minor-and-patch:
         update-types:
           - minor

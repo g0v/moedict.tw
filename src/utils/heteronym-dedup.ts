@@ -9,7 +9,7 @@ export interface HeteronymLike {
 function normalize(value: unknown): string {
   if (typeof value === "string") return value.replace(/\s+/gu, " ").trim();
   if (typeof value === "number" || typeof value === "boolean") {
-    return String(value).replace(/\s+/gu, " ").trim();
+    return String(value);
   }
   return "";
 }
@@ -37,11 +37,7 @@ export function dedupeHeteronyms<T extends HeteronymLike>(heteronyms: readonly T
   const firstIndexByKey = new Map<string, number>();
   const result: (T | null)[] = heteronyms.slice();
 
-  // Stryker disable next-line EqualityOperator: i <= result.length runs one extra
-  // iteration where result[i] is undefined; the !heteronym guard short-circuits
-  // it to a no-op, so the off-by-one mutant is observationally equivalent.
-  for (let i = 0; i < result.length; i++) {
-    const heteronym = result[i];
+  for (const [i, heteronym] of result.entries()) {
     if (!heteronym || !hasIdentity(heteronym)) continue;
 
     const key = phoneticIdentity(heteronym);
