@@ -218,8 +218,13 @@ function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/** 去掉 CC-CEDICT 的量詞清單（CL:…）與「繁體|簡體」的簡體部分。 */
 function formatTranslation(value: string[] | string): string {
-  return untag(Array.isArray(value) ? value.join(", ") : value);
+  return (Array.isArray(value) ? value : [value])
+    .map((item) => untag(item))
+    .filter((item) => !item.startsWith("CL:"))
+    .map((item) => item.replace(/\s*\(CL:[^)]*\)/g, "").replace(/\|[^\s[\](),;|]+/g, ""))
+    .join(", ");
 }
 
 function formatExampleIcon(input: string): string {

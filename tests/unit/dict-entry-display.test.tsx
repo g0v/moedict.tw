@@ -116,3 +116,28 @@ describe("客語音讀層的反義詞", () => {
     expect(antonyms?.querySelector("a")?.getAttribute("href")).toBe("./#:狡猾");
   });
 });
+
+describe("外文翻譯的 CC-CEDICT 標記", () => {
+  it("去掉量詞清單與並列的簡體字，保留其後的釋義", async () => {
+    await renderEntry("翻譯測試", "a", {
+      heteronyms: [{ definitions: [{ def: "測試。" }] }],
+      translation: {
+        English: [
+          "bean",
+          "CL:棵[ke1],粒[li4]",
+          "sacrificial vessel",
+          "bed (CL:張|张[zhang1])",
+          "variant of 罈|坛[tan2]",
+          "pen name of (平岡公威|平冈公威, Hiraoka Kimitake)",
+        ],
+        francais: "haricot",
+      },
+    });
+
+    const [english, french] = container.querySelectorAll(".fw_def");
+    expect(english.textContent).toBe(
+      "bean, sacrificial vessel, bed, variant of 罈[tan2], pen name of (平岡公威, Hiraoka Kimitake)",
+    );
+    expect(french.textContent).toBe("haricot");
+  });
+});
