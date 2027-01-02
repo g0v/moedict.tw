@@ -70,8 +70,8 @@ interface Heteronym {
   variants?: string[];
   audio_id?: string;
   synonyms?: string[] | string;
-  /** 台語條目 heteronym 層的反義詞（對照：同義詞掛在 definitions 內）；API
-   *  回傳時已包成 autolink 的 `<a href="./#…">詞</a>`，渲染前需 sanitize。 */
+  /** 台語、客語條目 heteronym 層的反義詞；API 回傳時已包成 autolink 的
+   *  `<a href="./#…">詞</a>`，渲染前需 sanitize。 */
   antonyms?: string[] | string;
   /** TWBLG 文/白/俗/替讀音分類（g0v/moedict-webkit#96、#233），僅 lang='t' 有值；
    *  API 回傳時已包成 autolink 的 `<a href="...">文</a>`，渲染前需 untag。 */
@@ -218,8 +218,28 @@ function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/** 德文的量詞清單，可能接在釋義後面；「ZEW für …」是釋義，不在此列。 */
+const GERMAN_CLASSIFIERS =
+  /(?:^|,\s*)ZEW:?\s*[\p{Script=Han}|]+\s*\[[^\]]*\](?:,\s*[\p{Script=Han}|]+\s*\[[^\]]*\])*(?:\s*\(X\)\u200B?)?\s*/gu;
+/** 德文有幾組並列寫反成「簡體|繁體」，左側含這些字時改留右側。 */
+const REVERSED_PAIR = /\p{Script=Han}*[国亚顿骚详尔亩鲁视]\p{Script=Han}*\|(\p{Script=Han}+)/gu;
+/** 「繁體|簡體」的簡體部分；逗號後面緊接漢字時，仍屬於同一句。 */
+const SIMPLIFIED_HALF = /\|(?:[^\s[\](),;|]|,(?=\p{Script=Han}))+/gu;
+
+/** 去掉外文翻譯裡的量詞清單（CL:…、ZEW:…）與並列的簡體字。 */
 function formatTranslation(value: string[] | string): string {
-  return untag(Array.isArray(value) ? value.join(", ") : value);
+  return (Array.isArray(value) ? value : [value])
+    .map((item) => untag(item))
+    .filter((item) => !item.startsWith("CL:"))
+    .map((item) =>
+      item
+        .replace(/\s*\(CL:[^)]*\)\u200B?/g, "")
+        .replace(GERMAN_CLASSIFIERS, "")
+        .replace(REVERSED_PAIR, "$1")
+        .replace(SIMPLIFIED_HALF, ""),
+    )
+    .filter(Boolean)
+    .join(", ");
 }
 
 function formatExampleIcon(input: string): string {
@@ -303,6 +323,20 @@ function parseTaiwaneseRubyLine(
     console.debug("[taiwanese-ruby] parse failed", { rawPreview: previewDebugText(rawHtml) });
     return null;
   }
+}
+
+/** 客語例句是「U+FFF9 原文 U+FFFB 華語翻譯」，沒有台語的 U+FFFA 拼音段；翻譯可能是空的。 */
+function parseHakkaExample(
+  rawHtml: string,
+): { headingHtml: string; mandarinHtml: string | null } | null {
+  const match = /^\uFFF9([\s\S]*)\uFFFB([\s\S]*)$/.exec(rawHtml);
+  if (!match) return null;
+  // 少數資料的 U+FFFB 落在原文中間，這時句尾「（整句。）」才是翻譯。
+  const tail = /^([\s\S]*?)(<span class="punct">)?（([^（]*[。！？](?:<\/span>)?)）\u200B?$/.exec(
+    match[2],
+  );
+  if (tail) return { headingHtml: match[1] + tail[1], mandarinHtml: (tail[2] ?? "") + tail[3] };
+  return { headingHtml: match[1], mandarinHtml: match[2].trim() || null };
 }
 
 function getLangTokenPrefix(lang: DictionaryLang): string {
@@ -518,8 +552,8 @@ function CnsAttributesPanel({ record }: { record: CnsRecord }) {
   );
 }
 /**
- * Formats a `.example`/`.quote`/`.link` node whose taigi ruby line was
- * successfully parsed by `parseTaiwaneseRubyLine` (DOM shape:
+ * Formats a `.example`/`.quote`/`.link` node that was successfully parsed by
+ * `parseTaiwaneseRubyLine`, or by `parseHakkaExample` (no ruby) (DOM shape:
  * `<div class="example"><span class="h1">…</span><span class="mandarin">…
  * </span></div>`, see the render logic below). The `.h1` span carries the
  * taigi hruby.rightangle structure (base characters + zhuyin/romanization
@@ -554,8 +588,8 @@ function visibleText(node: Node): string {
   // and always renders real text. Skip its subtree entirely; the sibling
   // <rb> (base character) is untouched.
   if (node.tagName === "ZHUYIN") return "";
-  // Taiwanese example/quote/link nodes whose ruby line was parsed (see
-  // parseTaiwaneseRubyLine below) get dedicated heading+translation
+  // Parsed Taiwanese example/quote/link nodes and Hakka examples (see
+  // parseTaiwaneseRubyLine/parseHakkaExample) get dedicated heading+translation
   // formatting instead of the generic recursive walk -- otherwise the
   // stripped .h1 taigi text and the separate .mandarin translation run
   // together with no visual separation between the two languages.
@@ -624,8 +658,14 @@ function serializeDefinitionText(container: HTMLElement): string {
         })
         .filter(Boolean)
         .join("\n\n");
+      // 台語、客語的似／反掛在音讀層，不在 .entry-item 裡。
+      const relatedWords = Array.from(
+        entryEl.querySelectorAll(":scope > .synonyms, :scope > .antonyms"),
+      )
+        .map((node) => visibleText(node).replace(/\s+/g, " ").trim())
+        .join("\n");
 
-      return [header, body].filter(Boolean).join("\n\n");
+      return [header, body, relatedWords].filter(Boolean).join("\n\n");
     })
     .filter(Boolean)
     .join("\n\n");
@@ -1093,9 +1133,10 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
             : [];
         const dialectSynonyms =
           lang === "t" || lang === "h" ? splitCommaSeparatedItems(heteronym.synonyms) : [];
-        // 台語條目的反義詞直接掛在 heteronym 層（對照：同義詞在 definitions 內），
+        // 台語、客語條目的反義詞直接掛在 heteronym 層，
         // API 回傳時已包成 autolink 的 `<a href="./#…">詞</a>`。
-        const heteronymAntonyms = lang === "t" ? splitCommaSeparatedItems(heteronym.antonyms) : [];
+        const heteronymAntonyms =
+          lang === "t" || lang === "h" ? splitCommaSeparatedItems(heteronym.antonyms) : [];
         // TWBLG 文/白/俗/替讀音分類（g0v/moedict-webkit#96、#233）：資料只在
         // lang='t' 的 ptck pack 出現，其餘語言的 heteronym 沒有這個欄位。
         const definitions = Array.isArray(heteronym.definitions) ? heteronym.definitions : [];
@@ -1428,7 +1469,11 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
                             (() => {
                               const html = formatExampleIcon(text);
                               const parsedRubyLine =
-                                lang === "t" ? parseTaiwaneseRubyLine(html) : null;
+                                lang === "t"
+                                  ? parseTaiwaneseRubyLine(html)
+                                  : lang === "h"
+                                    ? parseHakkaExample(html)
+                                    : null;
                               if (!parsedRubyLine) {
                                 return (
                                   <div
