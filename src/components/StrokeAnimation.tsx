@@ -311,7 +311,7 @@ export function StrokeAnimation({ title, visible, lang = "a" }: StrokeAnimationP
         <a
           id="historical-scripts"
           className="hidden-xs part-of-speech"
-          title={"字體e筆書寫：張炳煌教授\n字體選用：郭晉銓博士"}
+          title={"字體 e 筆書寫：張炳煌教授\n字體選用：郭晉銓博士"}
           onClick={handleHistoricalClick}
           role="button"
           tabIndex={0}
