@@ -22,6 +22,11 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "scripts/build-sitemap.ts"],
+  "include": [
+    "vite.config.ts",
+    "vitest.stryker.config.ts",
+    "playwright.config.ts",
+    "scripts/build-sitemap.ts"
+  ],
   "files": ["workers-cache-augment.d.ts"]
 }
