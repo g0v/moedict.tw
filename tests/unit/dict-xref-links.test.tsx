@@ -137,7 +137,7 @@ describe("heteronym-level antonyms (t-dict 反 block)", () => {
     expect(html).not.toContain("https://evil.example/");
   });
 
-  it("does not render the heteronym antonyms block for non-t languages", async () => {
+  it("does not render the heteronym antonyms block for Mandarin", async () => {
     mockFetch({
       title: "測試詞",
       heteronyms: [

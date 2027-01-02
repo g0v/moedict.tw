@@ -97,3 +97,22 @@ describe("客語例句（U+FFF9 原文 U+FFFB 華語翻譯）", () => {
     expect(copied).not.toMatch(/[\uFFF9-\uFFFB]/);
   });
 });
+
+describe("客語音讀層的反義詞", () => {
+  it("和同義詞一樣顯示，並保留查詞連結", async () => {
+    await renderEntry("老實測試", "h", {
+      heteronyms: [
+        {
+          synonyms: '<a href="./#:篤實">篤實</a>',
+          antonyms: '<a href="./#:狡猾">狡猾</a>,<a href="./#:滑頭">滑頭</a>',
+          definitions: [{ type: "形", def: "誠實。" }],
+        },
+      ],
+    });
+
+    const antonyms = container.querySelector(".entry > .antonyms");
+    expect(antonyms?.querySelector(".part-of-speech")?.textContent).toBe("反");
+    expect(antonyms?.textContent).toContain("狡猾、滑頭");
+    expect(antonyms?.querySelector("a")?.getAttribute("href")).toBe("./#:狡猾");
+  });
+});

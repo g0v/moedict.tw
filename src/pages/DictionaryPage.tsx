@@ -1101,9 +1101,10 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
             : [];
         const dialectSynonyms =
           lang === "t" || lang === "h" ? splitCommaSeparatedItems(heteronym.synonyms) : [];
-        // 台語條目的反義詞直接掛在 heteronym 層（對照：同義詞在 definitions 內），
+        // 台語、客語條目的反義詞直接掛在 heteronym 層，
         // API 回傳時已包成 autolink 的 `<a href="./#…">詞</a>`。
-        const heteronymAntonyms = lang === "t" ? splitCommaSeparatedItems(heteronym.antonyms) : [];
+        const heteronymAntonyms =
+          lang === "t" || lang === "h" ? splitCommaSeparatedItems(heteronym.antonyms) : [];
         // TWBLG 文/白/俗/替讀音分類（g0v/moedict-webkit#96、#233）：資料只在
         // lang='t' 的 ptck pack 出現，其餘語言的 heteronym 沒有這個欄位。
         const definitions = Array.isArray(heteronym.definitions) ? heteronym.definitions : [];
