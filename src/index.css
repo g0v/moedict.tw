@@ -1767,6 +1767,11 @@ body.lang-t .result .entry-item .example .mandarin::after {
   content: "）";
 }
 
+/* 兩岸詞典「简」列：標籤內縮，避免蓋住淺藍底的左側圓角。 */
+.entry > .cn-specific > .part-of-speech {
+  margin-left: 5px;
+}
+
 .twblg-variants {
   margin: 4px 0;
 }
