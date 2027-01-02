@@ -1739,6 +1739,13 @@ body.lang-t .result .entry-item .example .h1 [annotation]:after {
   font-size: 100%;
 }
 
+/* 客語例句沒有標音，不需要台語的放大字級。 */
+body.lang-h .result .entry-item .example .h1 {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+body.lang-h .result .entry-item .example .mandarin,
 body.lang-t .result .entry-item .example .mandarin {
   display: block;
   margin-top: 0.65em;

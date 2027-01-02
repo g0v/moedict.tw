@@ -305,6 +305,14 @@ function parseTaiwaneseRubyLine(
   }
 }
 
+/** 客語例句是「U+FFF9 原文 U+FFFB 華語翻譯」，沒有台語的 U+FFFA 拼音段；翻譯可能是空的。 */
+function parseHakkaExample(
+  rawHtml: string,
+): { headingHtml: string; mandarinHtml: string | null } | null {
+  const match = /^\uFFF9([\s\S]*)\uFFFB([\s\S]*)$/.exec(rawHtml);
+  return match && { headingHtml: match[1], mandarinHtml: match[2].trim() || null };
+}
+
 function getLangTokenPrefix(lang: DictionaryLang): string {
   if (lang === "t") return "'";
   if (lang === "h") return ":";
@@ -1428,7 +1436,11 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
                             (() => {
                               const html = formatExampleIcon(text);
                               const parsedRubyLine =
-                                lang === "t" ? parseTaiwaneseRubyLine(html) : null;
+                                lang === "t"
+                                  ? parseTaiwaneseRubyLine(html)
+                                  : lang === "h"
+                                    ? parseHakkaExample(html)
+                                    : null;
                               if (!parsedRubyLine) {
                                 return (
                                   <div
