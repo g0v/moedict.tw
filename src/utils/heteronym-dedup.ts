@@ -9,6 +9,8 @@ export interface HeteronymLike {
 function normalize(value: unknown): string {
   if (typeof value === "string") return value.replace(/\s+/gu, " ").trim();
   if (typeof value === "number" || typeof value === "boolean") {
+    // Stryker disable next-line MethodExpression,Regex,StringLiteral: a stringified
+    // number or boolean never contains whitespace, so these mutants are equivalent.
     return String(value).replace(/\s+/gu, " ").trim();
   }
   return "";

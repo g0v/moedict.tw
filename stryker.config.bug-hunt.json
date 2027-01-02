@@ -4,7 +4,8 @@
   "packageManager": "npm",
   "testRunner": "vitest",
   "vitest": {
-    "configFile": "vite.config.ts"
+    "configFile": "vite.config.ts",
+    "pool": "forks"
   },
   "mutate": ["src/utils/xref-switch-utils.ts"],
   "reporters": ["progress", "clear-text", "html", "json"],

@@ -598,15 +598,12 @@ export function applyTaigiSandhi(trs: string): string {
   // PHRASE_BOUNDARY_RE is a capture-group split, so odd indices are the
   // captured boundary tokens (single-char punctuation, "/", "、", or the
   // two-char "──" xiehouyu dash). Even indices are tone-group bodies.
+  const parts = trs.normalize("NFD").split(PHRASE_BOUNDARY_RE);
   // Stryker disable next-line ConditionalExpression: the boundary tokens
   // captured at odd indices (punctuation, "/", "、", "──") have no
   // alphabetic content, so calling sandhiToneGroup on them is observationally
   // a no-op. The "always sandhi" mutant is therefore equivalent.
-  return trs
-    .normalize("NFD")
-    .split(PHRASE_BOUNDARY_RE)
-    .map((part, idx) => (idx % 2 === 0 ? sandhiToneGroup(part) : part))
-    .join("");
+  return parts.map((part, idx) => (idx % 2 === 0 ? sandhiToneGroup(part) : part)).join("");
 }
 
 export function trsToBpmf(lang: Lang, trs: string): string {

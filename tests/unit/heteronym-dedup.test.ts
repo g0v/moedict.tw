@@ -130,6 +130,15 @@ describe("dedupeHeteronyms", () => {
       expect(dedupeHeteronyms(boolInput)).toHaveLength(1);
     });
 
+    it.each([
+      { kind: "number", value: 12345, other: 54321 },
+      { kind: "boolean", value: true, other: false },
+    ])("uses a $kind as identity when it is the only phonetic field", ({ value, other }) => {
+      const repeated = [{ audio_id: value }, { audio_id: value }, { audio_id: String(value) }];
+      expect(dedupeHeteronyms(repeated)).toHaveLength(1);
+      expect(dedupeHeteronyms([{ audio_id: value }, { audio_id: other }])).toHaveLength(2);
+    });
+
     it("treats non-primitive identity fields as absent rather than stringifying to '[object Object]'", () => {
       // normalize() only handles string/number/boolean explicitly; objects/arrays fall
       // through to "" so two malformed entries don't falsely collide on the literal
