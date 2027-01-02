@@ -1755,14 +1755,17 @@ body.lang-t .result .entry-item .example .mandarin {
   line-height: 1.4;
 }
 
+body.lang-h .result .entry-item .example .mandarin *,
 body.lang-t .result .entry-item .example .mandarin * {
   text-indent: 0;
 }
 
+body.lang-h .result .entry-item .example .mandarin::before,
 body.lang-t .result .entry-item .example .mandarin::before {
   content: "（";
 }
 
+body.lang-h .result .entry-item .example .mandarin::after,
 body.lang-t .result .entry-item .example .mandarin::after {
   content: "）";
 }
