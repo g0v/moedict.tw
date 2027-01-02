@@ -214,7 +214,7 @@ export function About({ assetBaseUrl }: AboutProps) {
           >
             CC BY-ND 3.0 臺灣
           </a>
-          ），辭典本文的著作權仍為教育部所有；客語部首索引所用的部首及總筆畫資料另取自
+          ），辭典本文的著作權仍為教育部所有；客語部首索引所用的部首及總筆畫資料另取自{" "}
           <a
             target="_blank"
             href="https://www.cns11643.gov.tw/pageView.jsp?ID=59"
@@ -302,7 +302,7 @@ export function About({ assetBaseUrl }: AboutProps) {
           <a target="_blank" href="http://www.gacc.org.tw/" rel="noopener noreferrer">
             中華文化總會
           </a>
-          網站。字體e筆書寫：張炳煌教授。字體選用：郭晉銓博士。
+          網站。字體 e 筆書寫：張炳煌教授。字體選用：郭晉銓博士。
         </p>
         {showWebOnlyActions ? (
           <p className="web-only">
@@ -408,7 +408,7 @@ export function About({ assetBaseUrl }: AboutProps) {
               rel="noopener noreferrer"
             >
               cwTeX Q
-            </a>
+            </a>{" "}
             採用{" "}
             <a
               target="_blank"
@@ -434,7 +434,7 @@ export function About({ assetBaseUrl }: AboutProps) {
               rel="noopener noreferrer"
             >
               SIL Open Font 1.1
-            </a>
+            </a>{" "}
             授權。
           </li>
           <li>
@@ -452,7 +452,7 @@ export function About({ assetBaseUrl }: AboutProps) {
               rel="noopener noreferrer"
             >
               SIL Open Font 1.1
-            </a>
+            </a>{" "}
             授權。
           </li>
           <li>
@@ -481,7 +481,7 @@ export function About({ assetBaseUrl }: AboutProps) {
             >
               日星初號楷體
             </a>
-            採用
+            採用{" "}
             <a
               target="_blank"
               href="https://creativecommons.org/licenses/by-nc-nd/3.0/tw/deed.zh_TW"

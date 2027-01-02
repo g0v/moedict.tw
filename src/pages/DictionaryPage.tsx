@@ -396,7 +396,7 @@ function XrefTranslationLine({ label, value }: { label: TTSLabel; value: string 
 
   return (
     <div className="xref-line">
-      <span className="fw_lang">{label}</span>
+      <span className="fw_lang">{label}</span>{" "}
       <span
         className="fw_def"
         role="button"
@@ -1379,14 +1379,14 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
 
             {heteronym.alt && (
               <div className="cn-specific" lang="zh-Hans">
-                <span className="xref part-of-speech">简</span>
+                <span className="xref part-of-speech">简</span>{" "}
                 <span className="xref">{untag(heteronym.alt)}</span>
               </div>
             )}
 
             {lang === "t" && heteronym.variants && heteronym.variants.length > 0 && (
               <div className="twblg-variants">
-                <span className="xref part-of-speech">異用字</span>
+                <span className="xref part-of-speech">異用字</span>{" "}
                 <span className="xref">{heteronym.variants.join("、")}</span>
               </div>
             )}
@@ -1526,7 +1526,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
                           })}
                           {toStringArray(def.synonyms).length > 0 && (
                             <div className="synonyms">
-                              <span className="part-of-speech">似</span>
+                              <span className="part-of-speech">似</span>{" "}
                               <span
                                 dangerouslySetInnerHTML={{
                                   __html: sanitizeLookupHtml(
@@ -1538,7 +1538,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
                           )}
                           {toStringArray(def.antonyms).length > 0 && (
                             <div className="antonyms">
-                              <span className="part-of-speech">反</span>
+                              <span className="part-of-speech">反</span>{" "}
                               <span
                                 dangerouslySetInnerHTML={{
                                   __html: sanitizeLookupHtml(
@@ -1570,7 +1570,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
             )}
             {dialectSynonyms.length > 0 && (
               <div className="synonyms">
-                <span className="part-of-speech">似</span>
+                <span className="part-of-speech">似</span>{" "}
                 <span>
                   {dialectSynonyms.map((item, synIdx) => (
                     <span key={`t-synonym-${synIdx}`}>
@@ -1583,7 +1583,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
             )}
             {heteronymAntonyms.length > 0 && (
               <div className="antonyms">
-                <span className="part-of-speech">反</span>
+                <span className="part-of-speech">反</span>{" "}
                 <span>
                   {heteronymAntonyms.map((item, antIdx) => (
                     <span key={`t-antonym-${antIdx}`}>
@@ -1603,7 +1603,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
                   if (!words || words.length === 0) continue;
                   xrefLinks.push(
                     <div key={`xref-by-id-${xref.lang}-${heteronym.id}`} className="xref-line">
-                      <span className="xref part-of-speech">{getLangName(xref.lang)}</span>
+                      <span className="xref part-of-speech">{getLangName(xref.lang)}</span>{" "}
                       <span className="xref">
                         {words.map((xrefWord, wIdx) => {
                           const normalizedXrefWord = normalizeXrefWord(xrefWord);
@@ -1646,7 +1646,7 @@ export function DictionaryPage({ word, lang, idx: targetDefIdx }: DictionaryPage
         <div className="xrefs">
           {flatXrefs.map((xref) => (
             <div key={xref.lang} className="xref-line">
-              <span className="xref part-of-speech">{getLangName(xref.lang)}</span>
+              <span className="xref part-of-speech">{getLangName(xref.lang)}</span>{" "}
               <span className="xref">
                 {xref.words.map((xrefWord, idx) => {
                   const normalizedXrefWord = normalizeXrefWord(xrefWord);

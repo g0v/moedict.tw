@@ -757,6 +757,10 @@ html body.about .content {
   font-size: 100%;
   line-height: 1;
 }
+/* 手機版詞性標籤是 float，空白字元無效，改用半形空格寬的 margin 隔開。 */
+.result .entry-item > .part-of-speech + .part-of-speech {
+  margin-left: 0.25em;
+}
 .radical .glyph {
   margin-right: 0.2em;
   padding-bottom: 4px;
@@ -1598,6 +1602,11 @@ body[data-ruby-pref]
 
   html.moe-android .result .entry .entry-item > span.part-of-speech + ol {
     margin-top: -1.45em;
+  }
+
+  /* 多個詞性標籤比 ol 的左側留白寬，釋義改從下一行開始，避免被標籤蓋住。 */
+  html.moe-android .result .entry .entry-item > span.part-of-speech + span.part-of-speech + ol {
+    margin-top: 0;
   }
 
   html.moe-android .result .entry .entry-item > .part-of-speech ~ ol li:only-child {
