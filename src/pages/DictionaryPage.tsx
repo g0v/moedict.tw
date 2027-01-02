@@ -396,7 +396,7 @@ function XrefTranslationLine({ label, value }: { label: TTSLabel; value: string 
 
   return (
     <div className="xref-line">
-      <span className="fw_lang">{label}</span>
+      <span className="fw_lang">{label}</span>{" "}
       <span
         className="fw_def"
         role="button"
